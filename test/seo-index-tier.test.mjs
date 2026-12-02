@@ -15,6 +15,8 @@ const clinic = (id, typeCode = '51', extra = {}) => ({
   id, typeCode, doctors: { specialist: 0 }, quality: { hoursAvailable: false }, ...extra,
 });
 const route = id => '/clinics/' + id + '/';
+// A Naver place observation as the inventory stores it. Only one whose body was read is page content.
+const place = (bodyStatus, extra = {}) => ({ sourceUrl: 'https://map.naver.com/p/entry/place/1', checkedAt: '2026-11-20T00:00:00.000Z', bodyStatus, ...extra });
 const thin = 'c-000000000051', hours = 'c-0000000000a1', specialist = 'c-0000000000b1', asset = 'c-0000000000c1', naver = 'c-0000000000d1', hospital = 'c-000000000041';
 
 test('a 치과의원 page is basic only when it has no hours, no specialist, no confirmed channel and no Naver observation', () => {
@@ -28,7 +30,7 @@ test('a 치과의원 page is basic only when it has no hours, no specialist, no 
     assert.equal(clinicIndexTier(clinic(thin), { assetRecord: { assets: [{ ownership, linkable: true }] } }), 'full', ownership);
     assert.equal(clinicIndexTier(clinic(thin), { assetRecord: { assets: [{ ownership }] } }), 'full', ownership + ' without an explicit link flag');
   }
-  assert.equal(clinicIndexTier(clinic(thin), { assetRecord: { naverPlaceObservations: [{ sourceUrl: 'https://map.naver.com/p/entry/place/1' }] } }), 'full');
+  assert.equal(clinicIndexTier(clinic(thin), { assetRecord: { naverPlaceObservations: [place('read')] } }), 'full');
   assert.deepEqual(clinicIndexSignals(clinic(thin, '51', { doctors: { specialist: 2 } }), { naverStage: 'hours_available' }),
     { hours: true, specialist: true, confirmedAsset: false, naverPlace: false });
 });
@@ -41,6 +43,15 @@ test('weaker evidence does not lift a 치과의원 page out of the basic tier', 
   for (const item of [{ ownership: 'registered', linkable: true }, { ownership: 'candidate', linkable: true }, { ownership: 'third_party', linkable: true }, { ownership: 'official', linkable: false }, { ownership: 'linked', linkable: false }]) {
     assert.equal(clinicIndexTier(clinic(thin), { assetRecord: { assets: [item], naverPlaceObservations: [] } }), 'basic', JSON.stringify(item));
   }
+  // A stored Naver observation is page content only when its body was read and it still counts for this institution.
+  // The page renders the others as one line saying no values were obtained.
+  for (const observations of [[place('not_read')], [place('blocked')], [{ bodyStatus: 'read' }], [{}]]) {
+    assert.equal(clinicIndexTier(clinic(thin), { assetRecord: { naverPlaceObservations: observations } }), 'basic', JSON.stringify(observations));
+  }
+  // A later manual correction of the same place sets the earlier observation aside, read or not.
+  const corrected = { assets: [{ kind: 'naverMap', ownership: 'third_party', url: place('read').sourceUrl, checkedAt: '2026-11-25T00:00:00.000Z' }], naverPlaceObservations: [place('read')] };
+  assert.equal(clinicIndexTier(clinic(thin), { assetRecord: corrected }), 'basic');
+  assert.equal(clinicIndexTier(clinic(thin), { assetRecord: { ...corrected, naverPlaceObservations: [place('read', { checkedAt: '2026-11-28T00:00:00.000Z' })] } }), 'full', 'an observation after the correction counts again');
   // A map candidate that was found but never read is a stage, not an observation.
   for (const stage of ['hours_missing', 'identity_review', 'access_failed', 'place_ready', 'place_discovery', null]) {
     assert.equal(clinicIndexTier(clinic(thin), { naverStage: stage }), 'basic', String(stage));
@@ -61,7 +72,7 @@ function sample() {
   ];
   const assetRecords = new Map([
     [asset, { assets: [{ ownership: 'linked', linkable: true }], naverPlaceObservations: [] }],
-    [naver, { assets: [{ ownership: 'candidate', linkable: false }], naverPlaceObservations: [{}] }],
+    [naver, { assets: [{ ownership: 'candidate', linkable: false }], naverPlaceObservations: [place('read')] }],
     [thin, { assets: [{ ownership: 'registered', linkable: true }], naverPlaceObservations: [] }],
   ]);
   const naverStages = new Map([[naver, 'hours_available'], [thin, 'place_ready']]);

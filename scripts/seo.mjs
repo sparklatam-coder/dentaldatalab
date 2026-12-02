@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { currentNaverPlaceObservations } from './clinic-hours.mjs';
 
 // Public indexing is separate from the full launch review and medical drafts.
 export const NOINDEX_ROUTES = ['/questions/', '/find/', '/compare/', '/corrections/', '/verification/', '/privacy/', '/404/'];
@@ -31,8 +32,9 @@ export function clinicIndexSignals(clinic, { assetRecord = null, naverStage = nu
     specialist: Number.isFinite(clinic?.doctors?.specialist) && clinic.doctors.specialist >= 1,
     // (c) a channel shown as a live link: body-matched (official) or linked from the institution's own page
     confirmedAsset: (assetRecord?.assets ?? []).some(asset => ['official', 'linked'].includes(asset.ownership) && asset.linkable !== false),
-    // (d) a Naver place observation stored for this institution; the page renders every stored observation
-    naverPlace: (assetRecord?.naverPlaceObservations ?? []).length > 0,
+    // (d) a Naver place observation whose body was read and that still counts for this institution. One that was
+    //     never read, or that a later correction set aside, only renders a line saying it holds no values.
+    naverPlace: currentNaverPlaceObservations(assetRecord).some(observation => observation.bodyStatus === 'read'),
   };
 }
 // Only a 치과의원 (typeCode 51) can be 'basic'. A 치과병원 (41), or any record this rule does not know, is 'full'.
