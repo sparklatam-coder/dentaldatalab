@@ -10,7 +10,7 @@ import {
   runProblems, formatSummary, summarize,
 } from '../scripts/growth-monitor.mjs';
 import {
-  ALLOWED_PAGES, BING_SITE_URL, CHATGPT_PREFLIGHT_URL, ENGINES, GAP_MS, RUN_PAGE_BUDGET, SENTINEL, SITES, STALE_RUN, TOOL, buildAiCell, buildNameCell,
+  ALLOWED_PAGES, BING_SITE_URL, CHATGPT_PREFLIGHT_URL, ENGINES, GAP_MS, NO_AI_ANSWER_NOTICE, RUN_PAGE_BUDGET, SENTINEL, SITES, STALE_RUN, TOOL, buildAiCell, buildNameCell,
   buildPageScript, canonicalSiteUrl, conditionText, evidenceText, isAllowedUrl, notificationLine, observe, parseAsideOutput,
   parseResultCount, planTasks, readBingPage, readBingSiteCount, readChatgptPage, readSearchPage, runWarnings, sanitizeText,
   sourceDomain, targetOf,
@@ -30,7 +30,7 @@ const organicGoogle = hrefs => hrefs.map((href, i) => ({ href, title: `결과 ${
 const OTHER_RESULTS = ['https://example-clinic.co.kr/', 'https://m.blog.naver.com/someone/1', 'https://www.modoodoc.com/hospital/1', 'https://www.instagram.com/clinic/', 'https://pf.kakao.com/_x/1', 'http://clinic.koweb.co.kr/a', 'https://www.goodoc.co.kr/hospitals/1'];
 const page = (site, data, extra = {}) => ({
   finalAllowed: true, finalPage: { google: 'https://www.google.com/search', naver: 'https://search.naver.com/search.naver', chatgpt: 'https://chatgpt.com/', bing: 'https://www.bing.com/search' }[site],
-  polls: 3, settled: true, elapsedMs: 4600, tree: '- main:\n  - heading "검색결과" [level=1]',
+  polls: 3, steady: true, settled: true, elapsedMs: 4600, tree: '- main:\n  - heading "검색결과" [level=1]',
   data: { signature: [], pending: false, stop: false, hasResults: true, signedIn: site === 'google' ? true : site === 'naver' ? false : null, blocked: null, ...data }, ...extra,
 });
 const googlePage = ({ ai = null, organic = organicGoogle(OTHER_RESULTS) } = {}, extra) => page('google', { ai, organic }, extra);
@@ -191,6 +191,61 @@ test('a search page is only read when it is the allowed page, is not a challenge
   assert.equal(readSearchPage(name, { asideError: 'exit 1' }).failure.aside, true);
   assert.equal(readSearchPage(name, null).failure.aside, true);
   assert.equal(readSearchPage(name, { finalAllowed: true, finalPage: 'https://www.google.com/search', data: null }).failure.stop, false);
+});
+
+test('a page that was still changing when the wait ended is never read as an observation', () => {
+  const ai = { kind: 'ai', site: 'google' };
+  const name = { kind: 'name', site: 'google' };
+  const still = (base, { steady, pending = false }) => ({ ...base, steady, settled: false, data: { ...base.data, pending } });
+  const reason = outcome => [outcome.cell, outcome.failure?.stop, outcome.failure?.reason];
+
+  // The AI block has its heading but not its answer: the wait ran out while the page still called it pending.
+  const heading = readSearchPage(ai, still(googlePage({ ai: { text: 'AI 개요', hiddenMention: null, links: [] } }), { steady: true, pending: true }));
+  assert.deepEqual(reason(heading), [undefined, false, 'AI 답 영역이 제한 시간 안에 완성되지 않음'], 'never "no AI answer"');
+  // The answer text is there but its source links are still arriving, so "not cited" would be a guess.
+  const linksLate = readSearchPage(ai, still(googlePage({ ai: googleAi([]) }), { steady: false }));
+  assert.deepEqual(reason(linksLate), [undefined, false, 'AI 답 영역이 제한 시간 안에 완성되지 않음'], 'never "answer shown, not cited"');
+  // The result list is still filling in: one rendered row is not "not in the top 10".
+  const oneRow = readSearchPage(name, still(googlePage({ organic: organicGoogle(OTHER_RESULTS.slice(0, 1)) }), { steady: false }));
+  assert.deepEqual(reason(oneRow), [undefined, false, '결과 목록이 제한 시간 안에 안정되지 않음']);
+  // An AI block that never finishes says nothing about the result list under it: a steady list is still ranked.
+  assert.deepEqual(readSearchPage(name, still(googlePage({ ai: { text: 'AI 개요', hiddenMention: null, links: [] } }), { steady: true, pending: true })),
+    { cell: { rank: NOT_IN_TOP10, url: null }, organicCount: 7 });
+  // A page object without the flags (an older page script) is not trusted either.
+  const { steady, settled, ...bare } = googlePage();
+  assert.equal(readSearchPage(ai, bare).cell, undefined);
+  assert.equal(readSearchPage(name, bare).cell, undefined);
+  // The page script reports both flags.
+  assert.match(buildPageScript(ENGINES.google.url('x'), 'google'), /out\.steady = stable >= 2;\s+out\.settled = out\.steady && !out\.data\.pending;/);
+});
+
+test('Naver saying it offers no AI briefing for the query is recorded as no answer, never as an uncited answer', () => {
+  // The block read on 2026-12-01 for one question: no heading, no links, just the notice.
+  const notice = { text: '현재 이 검색어에 대한 AI 브리핑은 제공되지 않습니다.', hiddenMention: null, links: [] };
+  const cell = buildAiCell(notice, 'naver');
+  assert.deepEqual([cell.answerShown, cell.cited, cell.citedUrls, cell.otherDomains], [false, false, [], []]);
+  assert.match(cell.note, /AI 답을 제공하지 않는다고 안내/);
+  assert.deepEqual(aiCellProblems(cell), []);
+  assert.deepEqual(readSearchPage({ kind: 'ai', site: 'naver' }, naverPage({ ai: notice })).cell, cell);
+  // A full answer that happens to contain the sentence is still an answer.
+  const quoted = buildAiCell({ text: 'AI 브리핑\n' + '치과병원과 종합병원 치과는 법령상 종별이 다릅니다. '.repeat(4) + '일부 검색어에는 AI 브리핑은 제공되지 않습니다.', hiddenMention: null, links: [link('https://dentstat.com/a')] }, 'naver');
+  assert.deepEqual([quoted.answerShown, quoted.otherDomains], [true, ['dentstat.com']]);
+  // The in-page extractor stops waiting on the notice by the same pattern, so the page settles instead of timing out.
+  assert.ok(buildPageScript(ENGINES.naver.url('x'), 'naver').includes(`/${NO_AI_ANSWER_NOTICE.source}/.test(ai.text)`));
+});
+
+test('an observer run leaves the cells of an unfinished AI block null and says why', async () => {
+  const unfinished = (url, site, options) => {
+    const result = answering(url, site, options);
+    return site === 'naver' && options.kind === 'ai' ? { ...result, steady: false, settled: false } : result;
+  };
+  const { deps, state } = harness(unfinished);
+  const { obs, report } = await observe({ def, obs: buildTemplate(def, MONTH), kinds: ['ai'], engines: ['naverAiBriefing'], limit: 2 }, deps);
+  assert.equal(state.opened.length, 2);
+  assert.ok(obs.aiCitations.every(row => row.cells.naverAiBriefing === null), 'no cell was written');
+  assert.equal(report.recordedCells, 0);
+  assert.deepEqual([obs.run.engineStatus.naverAiBriefing.status, /마지막 실패: AI 답 영역이 제한 시간 안에 완성되지 않음/.test(obs.run.engineStatus.naverAiBriefing.note)], ['partial', true]);
+  assert.match([...state.evidence.values()][0], /result: NOT RECORDED — AI 답 영역이 제한 시간 안에 완성되지 않음/);
 });
 
 test('ChatGPT is only read in a confirmed temporary chat and never needs a click', () => {
@@ -566,6 +621,7 @@ console.log(JSON.stringify({ run: { content: [{ type: 'text', text: 'opened\\n' 
     assert.equal(JSON.parse(again.stdout.slice(again.stdout.indexOf('{'))).changed, false);
     assert.equal(fs.readFileSync(calls, 'utf8').trim().split('\n').length, 1, 'a recorded gate input is not read again');
     assert.equal(run('--month', month, '--is-complete').status, 1);
+    assert.equal(run('--month', month, '--nothing-to-do').status, 1, 'open cells are something to do');
     assert.match(run('--month', month, '--notification').stdout, new RegExp(`^${month} AI 인용 측정 안 됨`));
 
     fs.writeFileSync(path.join(dir, month + '.json'), '{"month":"broken"}');
@@ -662,10 +718,37 @@ console.log(JSON.stringify({ run: { content: [{ type: 'text', text: ${JSON.strin
     assert.equal(third.status, 0, third.stderr);
     assert.deepEqual([seen().length, git('rev-list', '--count', 'HEAD')], [7, '2'], 'a completed month opens no tab and commits nothing');
 
+    // Every cell is recorded but the Bing count is not. The cells are complete, yet a run still has a page to read,
+    // so the runner must not end the month's runs here.
+    const unread = { ...complete.obs, gateInputs: { ...complete.obs.gateInputs, bingSiteResults: null } };
+    fs.writeFileSync(path.join(repo, monthFile), JSON.stringify(unread, null, 2) + '\n');
+    // Called the way the runner calls it: from the repository root, by relative path.
+    const check = flag => spawnSync(process.execPath, ['scripts/growth-observe.mjs', '--month', month, flag], { cwd: repo, encoding: 'utf8', env }).status;
+    assert.deepEqual([check('--is-complete'), check('--nothing-to-do')], [0, 1]);
+    const fourth = runner();
+    assert.equal(fourth.status, 0, fourth.stderr);
+    assert.deepEqual(seen().slice(7), ['bing'], 'only the unread Bing count is fetched');
+    assert.equal(JSON.parse(fs.readFileSync(path.join(repo, monthFile), 'utf8')).gateInputs.bingSiteResults, 12);
+    assert.equal(git('rev-list', '--count', 'HEAD'), '3');
+    assert.equal(check('--nothing-to-do'), 0);
+    assert.equal(runner().status, 0);
+    assert.equal(seen().length, 8, 'with the Bing count read too, the month needs nothing more');
+
+    // A clone that cannot update from origin says so in the log and goes on with the scripts it has.
+    const logFile = path.join(repo, `data/research/growth-monitor/run-${month}.log`);
+    const pulling = () => spawnSync('bash', [path.join(repo, 'scripts/growth-monitor-run.sh')], { cwd: tmp, encoding: 'utf8', env: { ...env, GROWTH_SKIP_PULL: '0' } });
+    const head = git('rev-parse', 'HEAD');
+    assert.equal(pulling().status, 0);
+    assert.match(fs.readFileSync(logFile, 'utf8'), /not updated from origin: tracked files have uncommitted changes, so no rebase was tried; running the scripts at [0-9a-f]{7,}\n$/);
+    git('commit', '-q', '-m', 'Someone else');
+    assert.equal(pulling().status, 0);
+    assert.match(fs.readFileSync(logFile, 'utf8'), /not updated from origin: neither a fast-forward nor a rebase worked \([^)]+\); running the scripts at [0-9a-f]{7,}\n$/);
+    assert.deepEqual([git('rev-list', '--count', 'HEAD'), git('rev-parse', 'HEAD~1'), git('status', '--porcelain'), seen().length], ['4', head, '', 8], 'a failed update changes nothing');
+
     fs.writeFileSync(path.join(repo, monthFile), '{"month":"broken"}\n');
     const broken = runner();
     assert.equal(broken.status, 1, 'an invalid month file is reported, not committed');
-    assert.equal(git('rev-list', '--count', 'HEAD'), '2');
+    assert.equal(git('rev-list', '--count', 'HEAD'), '4');
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

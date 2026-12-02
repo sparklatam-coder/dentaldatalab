@@ -1,8 +1,10 @@
 #!/bin/bash
 # Unattended monthly growth check for this Mac (docs/growth-monitor.md, "자동 실행"). Safe to run every day:
-#   - a month whose cells are all recorded is a no-op: it exits 0 before any browser tab or git write;
+#   - a month with nothing left to read (every cell and the Bing count recorded) is a no-op: it exits 0 before any
+#     browser tab or git write;
 #   - a partly recorded month resumes with the cells that are still null;
-#   - a run that records nothing new writes nothing, commits nothing and stays quiet;
+#   - a run that changes neither a cell, the Bing count nor an engine's status writes nothing, commits nothing and
+#     stays quiet;
 #   - only this month's file is committed, locally. Nothing is ever pushed.
 # It drives the owner's Aside browser through scripts/growth-observe.mjs and needs bash, git and node only.
 # Environment:
@@ -32,17 +34,25 @@ notify() {
 
 mkdir -p "$LOG_DIR" || exit 1
 # Month files committed here are never pushed, so once origin moves a fast-forward stops working. Then replay the
-# local commits on top of origin, and if that does not apply cleanly leave the checkout exactly as it was.
-if [ "${GROWTH_SKIP_PULL:-0}" != "1" ]; then
-  git pull --ff-only >/dev/null 2>&1 || {
-    if [ -z "$(git status --porcelain --untracked-files=no 2>/dev/null)" ]; then
-      git pull --rebase >/dev/null 2>&1 || git rebase --abort >/dev/null 2>&1
-    fi
-  } || true
+# local commits on top of origin, and if that does not apply cleanly leave the checkout exactly as it was. Either
+# way the run goes on with the scripts this clone has, so say so in the log: otherwise a clone that can no longer
+# update keeps running an old observer and an old definition without a trace.
+if [ "${GROWTH_SKIP_PULL:-0}" != "1" ] && ! git pull --ff-only >/dev/null 2>&1; then
+  STALE=""
+  if [ -n "$(git status --porcelain --untracked-files=no 2>/dev/null)" ]; then
+    STALE="tracked files have uncommitted changes, so no rebase was tried"
+  elif ! git pull --rebase >/dev/null 2>&1; then
+    git rebase --abort >/dev/null 2>&1
+    STALE="neither a fast-forward nor a rebase worked (offline, or the local month commits conflict with origin)"
+  fi
+  if [ -n "$STALE" ]; then
+    echo "== $(date '+%Y-%m-%d %H:%M:%S %z') not updated from origin: $STALE; running the scripts at $(git rev-parse --short HEAD 2>/dev/null || echo unknown)" >>"$LOG"
+  fi
 fi
 
-# A completed month needs nothing.
-if "$NODE" scripts/growth-observe.mjs --month "$MONTH" --is-complete >/dev/null 2>&1; then exit 0; fi
+# Nothing left to read this month: every cell is recorded and so is the Bing count. (Not --is-complete: that looks
+# at the cells only, and would end the month's runs with the Bing count still unread.)
+if "$NODE" scripts/growth-observe.mjs --month "$MONTH" --nothing-to-do >/dev/null 2>&1; then exit 0; fi
 
 # One run at a time. A lock older than three hours is the leftover of a killed run.
 if ! mkdir "$LOCK" 2>/dev/null; then

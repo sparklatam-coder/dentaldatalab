@@ -17,6 +17,7 @@
 //   a site; a captcha or a redirect off the allowed page stops that site for the run. Remaining cells stay null and
 //   the next run resumes them.
 // A cell that could not be read stays null. It is never written as "no answer", "not cited" or "not in the top 10".
+// A page that was still changing when the wait ran out counts as not read.
 //
 // Usage:
 //   node scripts/growth-observe.mjs --month YYYY-MM [--kind ai|name|gate] [--engine <id>] [--id <row>[,<row>…]]
@@ -24,6 +25,7 @@
 //     Open cells only, unless --redo. --limit caps the cells per engine. One cell again:
 //       --engine googleAiOverview --id q05 --redo
 //   node scripts/growth-observe.mjs --month YYYY-MM --is-complete     exit 0 when every cell is recorded, else 1
+//   node scripts/growth-observe.mjs --month YYYY-MM --nothing-to-do   exit 0 when a run would open no page, else 1
 //   node scripts/growth-observe.mjs --month YYYY-MM --notification    one-line status for a desktop notification
 // ASIDE_BIN overrides the `aside` executable. --definition, --dir and --evidence-dir override the default paths.
 import fs from 'node:fs';
@@ -44,6 +46,14 @@ export const SENTINEL = '@@GROWTH-OBSERVE@@';
 export const GAP_MS = Object.freeze([8000, 15000]);
 /** An AI block with less body text than this is a heading without an answer. */
 export const MIN_ANSWER_CHARS = 30;
+/**
+ * What Naver writes inside the AI block when it offers no briefing for the query (first seen 2026-12-01). The engine
+ * is saying there is no AI answer, so the cell records that and never an answer. pageNaver repeats the pattern
+ * because an in-page extractor cannot read module constants; a test keeps the two the same.
+ */
+export const NO_AI_ANSWER_NOTICE = /AI 브리핑은 제공되지 않습니다/;
+/** Below this an AI block is a heading, a notice or an answer still being written. The extractors keep waiting on it. */
+export const SHORT_AI_BLOCK_CHARS = 80;
 /** An engine that shows no AI answer for this many cells in a row is reported as possibly stale. */
 export const STALE_RUN = 10;
 const FAILURES_BEFORE_STOP = 3;
@@ -165,7 +175,8 @@ const pageNaver = () => {
   const top = text(document.body).slice(0, 600);
   return {
     signature: [ai ? ai.text.length : -1, ai ? ai.links.length : -1, organic.length],
-    pending: !!ai && ai.text.length < 80,
+    // The "no briefing for this query" notice is final, not a block still being written (NO_AI_ANSWER_NOTICE).
+    pending: !!ai && ai.text.length < 80 && !/AI 브리핑은 제공되지 않습니다/.test(ai.text),
     stop: false,
     ai, organic, cardRule,
     hasResults: !!pack,
@@ -262,7 +273,7 @@ export function buildPageScript(url, site, { preflight = false, kind = null } = 
   if (!isAllowed(url)) throw new Error('URL outside the allowlist');
   const extract = ${spec.extractor.toString()};
   const where = tab => { try { const u = new URL(tab.url()); return u.origin + u.pathname.split('/').slice(0, 2).join('/'); } catch { return null; } };
-  const out = { finalAllowed: false, finalPage: null, data: null, tree: null, polls: 0, settled: false, elapsedMs: 0 };
+  const out = { finalAllowed: false, finalPage: null, data: null, tree: null, polls: 0, steady: false, settled: false, elapsedMs: 0 };
   const tab = await openTab(url);
   try {
     const started = Date.now();
@@ -280,7 +291,9 @@ export function buildPageScript(url, site, { preflight = false, kind = null } = 
       const now = JSON.stringify(out.data.signature);
       stable = now === last ? stable + 1 : 0;
       last = now;
-      out.settled = stable >= ${spec.settle} && !out.data.pending;
+      // steady: what the extractor read stopped changing. settled: steady, and nothing on the page is still being written.
+      out.steady = stable >= ${spec.settle};
+      out.settled = out.steady && !out.data.pending;
       if (out.data.stop || out.data.blocked) break;
       if (Date.now() - started >= ${minMs} && (out.settled || out.data.giveUp)) break;
     }
@@ -374,6 +387,9 @@ const mentionOf = block => {
  */
 export function buildAiCell(block, site) {
   const body = block ? compact(block.text).replace(/^AI (?:개요|브리핑|Overview)\s*/, '') : '';
+  if (block && body.length < SHORT_AI_BLOCK_CHARS && NO_AI_ANSWER_NOTICE.test(body)) {
+    return { answerShown: false, cited: false, citedUrls: [], otherDomains: [], note: '검색 엔진이 이 검색어에는 AI 답을 제공하지 않는다고 안내했습니다.' };
+  }
   if (!block || body.length < MIN_ANSWER_CHARS) {
     return { answerShown: false, cited: false, citedUrls: [], otherDomains: [], note: block ? 'AI 답 영역의 제목만 있고 본문은 표시되지 않았습니다.' : null };
   }
@@ -452,13 +468,22 @@ export function pageProblem(page) {
   return null;
 }
 
-/** A Google or Naver result page → {cell} or {failure}. A page with neither an AI block nor a result list is not read. */
+/**
+ * A Google or Naver result page → {cell} or {failure}. A page with neither an AI block nor a result list is not read,
+ * and neither is a page that was still changing when the wait ended: an AI block gets its text before its links and
+ * a result list its first rows before the rest, so reading it then would record "not cited" or "not in the top 10"
+ * for something that was never seen. An AI cell needs the whole page settled; a name cell only needs what was read to
+ * be steady, because an AI block that never finishes says nothing about the result list under it.
+ */
 export function readSearchPage(task, page) {
   const failure = pageProblem(page);
   if (failure) return { failure };
   const data = page.data;
   const organic = (data.organic ?? []).map(result => ({ ...result, links: result.links ?? [result.href] }));
   if (!data.hasResults || (!organic.length && !(task.kind === 'ai' && data.ai))) return { failure: { reason: '결과 목록을 찾지 못함(페이지 구조가 바뀌었을 수 있음)', stop: false } };
+  if (task.kind === 'name' ? page.steady !== true : page.settled !== true) {
+    return { failure: { reason: task.kind === 'name' ? '결과 목록이 제한 시간 안에 안정되지 않음' : 'AI 답 영역이 제한 시간 안에 완성되지 않음', stop: false } };
+  }
   return task.kind === 'name' ? { cell: buildNameCell(organic), organicCount: organic.length } : { cell: buildAiCell(data.ai, task.site) };
 }
 
@@ -836,6 +861,7 @@ const writeAtomic = (file, text) => {
 
 const USAGE = `node scripts/growth-observe.mjs --month YYYY-MM [--kind ai|name|gate] [--engine <id>] [--id <row>[,<row>…]] [--limit N] [--redo] [--dry-run]
 node scripts/growth-observe.mjs --month YYYY-MM --is-complete     모든 칸이 기록됐으면 종료 코드 0, 아니면 1
+node scripts/growth-observe.mjs --month YYYY-MM --nothing-to-do   실행해도 열 페이지가 없으면(모든 칸과 Bing 결과 수가 기록됨) 종료 코드 0, 아니면 1
 node scripts/growth-observe.mjs --month YYYY-MM --notification    알림용 한 줄
 엔진: ${Object.keys(ENGINES).join(', ')}, ${BING_ENGINE} · 환경 변수 ASIDE_BIN · 공통: [--definition <file>] [--dir <observation directory>] [--evidence-dir <dir>]`;
 
@@ -852,6 +878,9 @@ async function main(argv) {
   if (problems.length) throw new Error(`${file} is not a valid month file:\n- ${problems.join('\n- ')}`);
 
   if (argv.includes('--is-complete')) { process.exitCode = exists && isMonthComplete(obs) ? 0 : 1; return; }
+  // What the daily runner asks before it starts: the same plan a full run would make, so a gate input that is still
+  // unread keeps the month open even after its last cell is recorded.
+  if (argv.includes('--nothing-to-do')) { process.exitCode = exists && planTasks(def, obs).length === 0 ? 0 : 1; return; }
   if (argv.includes('--notification')) { console.log(notificationLine(def, obs)); return; }
 
   const kind = value('--kind');

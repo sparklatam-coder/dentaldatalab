@@ -111,11 +111,11 @@ node scripts/growth-monitor.mjs --check --manifest dist/build-manifest.json   # 
 
 `scripts/growth-monitor-run.sh`는 매일 돌려도 되는 실행기다(bash·git·node만 필요).
 
-1. 자기가 들어 있는 저장소로 이동하고 `git pull --ff-only`를 시도한다. 여기서 만든 월 파일 커밋은 push하지 않으므로 origin이 움직이면 fast-forward가 안 되는데, 그때는 작업 폴더가 깨끗할 때에 한해 `git pull --rebase`로 그 커밋을 origin 위에 다시 올린다. 충돌하면 그만두고 원래 상태로 계속한다.
-2. 이번 달 파일의 모든 칸이 채워져 있으면 **아무것도 하지 않고 끝난다**(탭도 열지 않는다).
+1. 자기가 들어 있는 저장소로 이동하고 `git pull --ff-only`를 시도한다. 여기서 만든 월 파일 커밋은 push하지 않으므로 origin이 움직이면 fast-forward가 안 되는데, 그때는 작업 폴더가 깨끗할 때에 한해 `git pull --rebase`로 그 커밋을 origin 위에 다시 올린다. 충돌하면 그만두고 원래 상태로 계속한다. 작업 폴더에 커밋하지 않은 변경이 있거나 두 방법이 모두 실패해 갱신하지 못한 날은, 가지고 있는 스크립트로 계속 돌되 실행 기록에 `not updated from origin: …` 한 줄을 남긴다(복제본이 옛 관찰 규칙으로 계속 도는 것을 알 수 있게).
+2. 이번 달에 더 읽을 것이 없으면 **아무것도 하지 않고 끝난다**(탭도 열지 않는다). “더 읽을 것이 없다”는 모든 칸과 Bing 결과 수(`bingSiteResults`)가 기록됐다는 뜻이다(`--nothing-to-do`). 칸이 다 찼더라도 Bing 결과 수가 비어 있으면 그것 하나를 읽으러 계속 돈다.
 3. 아니면 관찰기를 돌려 **빈 칸만** 채우고, `--validate`로 검사하고, 요약을 `data/research/growth-monitor/summary-YYYY-MM.txt`에, 실행 기록을 `run-YYYY-MM.log`에 쓴다.
-4. 새로 기록된 칸이 있으면 **그 달 파일 하나만** 로컬 커밋한다. push는 하지 않는다. 검사에 실패하면 커밋하지 않는다.
-5. macOS 알림 한 줄을 띄운다(예: `2026-11 AI 인용 0/40칸 (측정 40/60) · 기관명 10위 안 0/60 (측정 60/60) · 남음: ChatGPT 검색 0/20(막힘)`). 새로 기록된 것이 없으면 알림도 없다.
+4. 칸, Bing 결과 수, 엔진 상태(`run.engineStatus`) 가운데 달라진 것이 있으면 **그 달 파일 하나만** 로컬 커밋한다. 실행 시각만 달라진 경우는 쓰지도 커밋하지도 않는다. push는 하지 않는다. 검사에 실패하면 커밋하지 않는다.
+5. macOS 알림 한 줄을 띄운다(예: `2026-11 AI 인용 0/40칸 (측정 40/60) · 기관명 10위 안 0/60 (측정 60/60) · 남음: ChatGPT 검색 0/20(막힘)`). 달라진 것이 없으면 알림도 없다.
 
 환경 변수: `NODE_BIN`, `ASIDE_BIN`(실행 파일 위치), `GROWTH_NOTIFY=0`(알림 끔), `GROWTH_SKIP_PULL=1`(pull 생략). LaunchAgent 등록은 이 저장소가 하지 않는다.
 
@@ -134,6 +134,7 @@ node scripts/growth-observe.mjs --month 2026-12 --dry-run     # 열 주소만 �
 node scripts/growth-observe.mjs --month 2026-12               # 빈 칸 전부
 node scripts/growth-observe.mjs --month 2026-12 --kind name --engine naver --limit 5
 node scripts/growth-observe.mjs --month 2026-12 --engine googleAiOverview --id q05 --redo   # 한 칸 다시
+node scripts/growth-observe.mjs --month 2026-12 --nothing-to-do   # 실행해도 열 페이지가 없으면 종료 코드 0 (실행기가 쓰는 검사)
 ```
 
 - 이미 적힌 칸(`false`, `0`, `not_in_top10` 포함)은 건너뛴다. `--redo`를 줘야 다시 재고 덮어쓴다.
@@ -156,10 +157,10 @@ node scripts/growth-observe.mjs --month 2026-12 --engine googleAiOverview --id q
 
 | 칸 | 읽는 곳 | 규칙 |
 |---|---|---|
-| `googleAiOverview` | 구글 첫 페이지의 제목이 ‘AI 개요’인 영역 | 영역이 있고 본문이 30자 이상이면 `answerShown: true`. 영역 안의 모든 링크(접힌 출처 목록 포함, 펼치는 클릭 없이 DOM에서 읽음) 가운데 dentaldatalab.com이 있으면 `cited`·`citedUrls`, 나머지는 호스트명으로 `otherDomains`. 구글 자신의 링크(도움말·정책·재검색)는 뺀다. 페이지 로드 후 최소 9초 기다린다 |
-| `naverAiBriefing` | 네이버 통합검색의 ‘AI 브리핑’ 블록 | 위와 같다. 네이버 자체 화면 링크(도움말·Keep·재검색·신고)는 빼고, `blog.naver.com` 같은 콘텐츠 호스트는 출처로 센다. 최소 7.5초 기다린다 |
+| `googleAiOverview` | 구글 첫 페이지의 제목이 ‘AI 개요’인 영역 | 영역이 있고 본문이 30자 이상이면 `answerShown: true`. 영역 안의 모든 링크(접힌 출처 목록 포함, 펼치는 클릭 없이 DOM에서 읽음) 가운데 dentaldatalab.com이 있으면 `cited`·`citedUrls`, 나머지는 호스트명으로 `otherDomains`. 구글 자신의 링크(도움말·정책·재검색)는 뺀다. 페이지 로드 후 최소 9초 기다린다. 대기 시간이 끝날 때까지 화면이 계속 바뀌고 있었으면(본문이 80자에 못 미치거나, 본문·링크 수가 아직 달라지는 중) 읽지 않고 `null`로 둔다 |
+| `naverAiBriefing` | 네이버 통합검색의 ‘AI 브리핑’ 블록 | 위와 같다. 네이버 자체 화면 링크(도움말·Keep·재검색·신고)는 빼고, `blog.naver.com` 같은 콘텐츠 호스트는 출처로 센다. 최소 7.5초 기다린다. 블록에 “AI 브리핑은 제공되지 않습니다” 안내만 있으면 답이 아니라 `answerShown: false`로 적고 `note`에 그 사실을 남긴다(2026-12-01 처음 관찰) |
 | `chatgpt` | 임시 채팅의 답 | 답이 끝나고 내용이 더 바뀌지 않을 때만 읽는다. 답 안의 링크로 판정한다. **2026-11 현재 재지 못한다**(아래) |
-| `google` | 구글 첫 페이지 `#rso` 안의 제목(h3) 링크 | 광고·AI 개요 안의 링크는 뺀다. 위에서부터 최대 10개 중 dentaldatalab.com으로 가는 첫 결과의 순서 |
+| `google` | 구글 첫 페이지 `#rso` 안의 제목(h3) 링크 | 광고·AI 개요 안의 링크는 뺀다. 위에서부터 최대 10개 중 dentaldatalab.com으로 가는 첫 결과의 순서. 결과 목록이 아직 채워지는 중이면 읽지 않는다(네이버도 같다) |
 | `naver` | 통합검색 본문의 결과 카드 줄 | 3절의 규칙. 카드 안의 링크 중 하나라도 dentaldatalab.com이면 그 카드를 우리 결과로 본다 |
 | `bingSiteResults` | Bing `site:dentaldatalab.com` | 결과 수 표시에 숫자가 하나이고, 화면에 나열된 결과가 그 수를 뒷받침할 때만 적는다. ‘결과 없음’ 화면이면 `0`. 그 밖에는 `null` |
 
@@ -188,7 +189,7 @@ node scripts/growth-observe.mjs --month 2026-12 --engine googleAiOverview --id q
 }
 ```
 
-- `completedAt`은 AI 60칸과 기관명 60칸이 모두 채워졌을 때만 찍힌다(기준 입력값은 포함하지 않는다). 실행기는 이것이 아니라 “빈 칸이 없는가”로 그 달을 건너뛴다.
+- `completedAt`은 AI 60칸과 기관명 60칸이 모두 채워졌을 때만 찍힌다(기준 입력값은 포함하지 않는다). 실행기는 이것이 아니라 “더 읽을 것이 없는가”(`--nothing-to-do`: 빈 칸이 없고 Bing 결과 수도 기록됨)로 그 달을 건너뛴다.
 - `engineStatus`: `ok`(그 엔진의 칸이 모두 기록됨) · `partial`(남은 칸 있음) · `stopped`(차단 화면 또는 연속 실패로 멈춤) · `blocked`(조건을 확인하지 못해 시작하지 않음). 마지막 실행 기준이다.
 - `warnings`: `extractor_may_be_stale`(한 엔진이 한 실행에서 잰 칸, 또는 그 달에 적힌 칸이 10칸 이상인데 전부 “AI 답 없음” — 화면 구조가 바뀌어 규칙이 낡았을 수 있다. 칸은 그대로 기록하되 0으로 조용히 넘어가지 않게 표시한다), `few_results_parsed`(기관명 검색 10건 이상에서 읽은 결과가 평균 5개 미만), `conditions_changed`. 경고는 `--validate`와 `--summary`에 그대로 나온다. 경고가 있으면 그 엔진의 값을 믿기 전에 증거 파일을 본다.
 
