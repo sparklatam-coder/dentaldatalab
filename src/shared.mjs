@@ -3,6 +3,8 @@ export let SNAPSHOT='2026-09-30';
 export function setSnapshot(value){if(/^\d{4}-\d{2}-\d{2}$/.test(value??''))SNAPSHOT=value;}
 export const localDate=value=>{try{return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(value));}catch{return '자료 미확인';}};
 export const singlePhone=value=>{const s=String(value??'').trim();return /^(?:\+82[- ]?)?[0-9]{2,4}[- ]?[0-9]{3,4}[- ]?[0-9]{4}$/.test(s)||/^(?:15|16|18)[0-9]{2}[- ]?[0-9]{4}$/.test(s)?s.replace(/[- ]/g,''):null;};
+// A registry phone value made only of hyphens, zeros and spaces ('-', '0', '000-0000') is a filled-in blank, not a number.
+export const isPlaceholderPhone=value=>/^[-0\s]+$/.test(String(value??''));
 export const DAY_LABELS={mon:'월요일',tue:'화요일',wed:'수요일',thu:'목요일',fri:'금요일',sat:'토요일',sun:'일요일'};
 export const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const fmt=n=>Number(n).toLocaleString('ko-KR');

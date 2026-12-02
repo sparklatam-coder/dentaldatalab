@@ -135,6 +135,9 @@ test('ledger lists the snapshot dates that exist, newest first, and names the ch
   assert.deepEqual(noCollection.entries.map(e => e.kind), ['hira-reference']);
   const html = hospitalLedgerPanel(hospital, context());
   assert.match(html, /^<section class="fact-panel" id="update-ledger"><h2>갱신 기록<\/h2>/);
+  // The caption is for screen readers: the visually-hidden class, not the skip link's (fixed, off-screen until focused).
+  assert.match(html, /<caption class="sr-only">/);
+  assert.doesNotMatch(html, /class="skip"/);
   assert.deepEqual([...html.matchAll(/<time datetime="([^"]+)">/g)].map(m => m[1]), ['2026-10-31', '2026-10-19', '2026-09-30']);
   assert.match(html, /아직 기록이 없는 확인: 홈페이지 점검 · 네이버지도 관찰 · 병원 직접 확인\. 아직 확인하지 않았다는 뜻이며/);
 });

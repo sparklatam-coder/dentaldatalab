@@ -94,6 +94,18 @@ test('missing address, phone, hours and 진료과목 are said to be missing, nev
   for (const item of faq.items) assert.doesNotMatch(item.a, /undefined|NaN|null/);
 });
 
+test('a registry phone value that is only a filled-in blank is never stated as the phone number', () => {
+  for (const phone of ['-', '0', '000-0000', ' - ']) {
+    const faq = hospitalFaq({...hospital, address: '서울특별시 강남구 검증로 1', phone}, {snapshot});
+    const answer = faq.items[3].a;
+    assert.match(answer, /신고 전화번호는 이 자료에 기록돼 있지 않습니다\./, JSON.stringify(phone));
+    assert.doesNotMatch(answer, /전화번호는 [-0 ]+입니다/, JSON.stringify(phone));
+    assert.equal(faq.schema.mainEntity.find(x => x.name === faq.items[3].q).acceptedAnswer.text, answer, 'the structured data says the same');
+  }
+  // A number registered without its area code is the registry's own value and is still stated as written.
+  assert.match(hospitalFaq({...hospital, phone: '545-7775'}, {snapshot}).items[3].a, /신고 전화번호는 545-7775입니다\./);
+});
+
 test('names are HTML-escaped in the FAQ markup but kept verbatim in the schema', () => {
   const tricky = {...hospital, name: '<b>치과병원</b> & "따옴표"'};
   const faq = hospitalFaq(tricky, {snapshot});

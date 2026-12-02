@@ -1,7 +1,7 @@
 // Dental-hospital (종별코드 41) institution page blocks: the classification basis and a short FAQ.
 // Every statement is either the public record (종별코드, 등록 수) or a cited law with its 확인일;
 // nothing here evaluates the institution or compares it with others.
-import {esc, fmt, icon, DAY_LABELS} from '../src/shared.mjs';
+import {esc, fmt, icon, DAY_LABELS, isPlaceholderPhone} from '../src/shared.mjs';
 import {externalFact, hasValidHours} from './report-data.mjs';
 import {DAYS, hasText} from './common.mjs';
 
@@ -70,7 +70,7 @@ export function hospitalFaq(c, {snapshot} = {}) {
     {q: `${c.name}의 치과전문의 등록 수는 몇 명인가요?`, a: isCount(specialist) ? `${snapshot} 자료 기준 치과전문의 ${fmt(specialist)}명이 등록돼 있습니다. 등록 인원이며 현재 근무 인원이나 진료 실력을 뜻하지 않습니다.` : `${snapshot} 자료에는 치과전문의 수가 기록돼 있지 않습니다. 전문의가 없다는 뜻은 아닙니다.`},
     // The same pair appears on every 치과병원 page: shown here, marked up once (on the comparison report), per Google's FAQ rule.
     {shared: true, more: '/reports/dental-hospital-vs-clinic/', q: '치과병원은 치과의원과 무엇이 다른가요?', a: `의료법 제3조는 치과의원을 주로 외래환자를 대상으로 하는 의원급, 치과병원을 주로 입원환자를 대상으로 하는 병원급 의료기관으로 구분합니다. ${beds ? '30병상 요건은 병원·한방병원에만 해당하며 치과병원에는 병상 수 요건이 없습니다. ' : ''}종별은 법적 분류이며 진료의 질을 뜻하지 않습니다.`},
-    {q: `${c.name}의 주소와 전화번호는 무엇인가요?`, a: `건강보험심사평가원 ${snapshot} 자료의 등록 주소는 ${hasText(c.address) ? c.address : '자료 미확인'}입니다. ${hasText(c.phone) ? `신고 전화번호는 ${c.phone}입니다.` : '신고 전화번호는 이 자료에 기록돼 있지 않습니다.'} 등록 시점의 값이며 이후 바뀌었을 수 있습니다.`},
+    {q: `${c.name}의 주소와 전화번호는 무엇인가요?`, a: `건강보험심사평가원 ${snapshot} 자료의 등록 주소는 ${hasText(c.address) ? c.address : '자료 미확인'}입니다. ${hasText(c.phone) && !isPlaceholderPhone(c.phone) ? `신고 전화번호는 ${c.phone}입니다.` : '신고 전화번호는 이 자료에 기록돼 있지 않습니다.'} 등록 시점의 값이며 이후 바뀌었을 수 있습니다.`},
     {q: `${c.name}의 진료시간은 어떻게 되나요?`, a: hours.runs.length ? `건강보험심사평가원 ${snapshot} 자료에 등록된 진료시간은 ${hours.text}입니다.${hours.missing.length ? ` ${hours.missing.join('·')}은 등록된 시간이 없으며 휴진을 뜻하지 않습니다.` : ''} 등록 시점의 값이므로 현재 진료시간과 휴진일은 기관에 확인해 주세요.` : `건강보험심사평가원 ${snapshot} 자료에는 이 기관의 진료시간이 등록돼 있지 않습니다. 휴진이나 운영 중단을 뜻하지 않으며, 진료시간은 기관에 직접 확인해 주세요.`},
     {q: `${c.name}에 등록된 진료과목과 과목별 전문의 수는 어떻게 되나요?`, a: subjectAnswer},
   ];

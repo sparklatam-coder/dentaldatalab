@@ -232,7 +232,7 @@ export function hospitalLedgerPanel(c, ctx, assetRecord = null) {
   const ledger = hospitalLedger(c, ctx, assetRecord);
   if (!ledger) return '';
   const rows = ledger.entries.map(e => `<tr data-ledger="${esc(e.kind)}"><th scope="row"><time datetime="${esc(e.date)}">${esc(e.date)}</time></th><td>${esc(e.title)}<small>${esc(e.detail)}</small>${e.href ? `<a href="${esc(e.href)}">${esc(e.linkLabel)} ↓</a>` : ''}</td></tr>`).join('');
-  return `<section class="fact-panel" id="update-ledger"><h2>갱신 기록</h2><p class="subtle-note" style="margin-bottom:16px">이 페이지의 값이 어느 날짜의 어떤 자료와 확인에 근거하는지 최근 날짜부터 적었습니다. 실제로 있었던 수집과 확인만 싣습니다.</p><table class="fact-table"><caption class="skip">날짜별 자료 수집·확인 기록</caption><tbody>${rows}</tbody></table>${ledger.missing.length ? `<p class="subtle-note" style="margin-top:14px">아직 기록이 없는 확인: ${esc(ledger.missing.join(' · '))}. 아직 확인하지 않았다는 뜻이며, 홈페이지·채널이나 정보가 없다는 뜻이 아닙니다.</p>` : ''}</section>`;
+  return `<section class="fact-panel" id="update-ledger"><h2>갱신 기록</h2><p class="subtle-note" style="margin-bottom:16px">이 페이지의 값이 어느 날짜의 어떤 자료와 확인에 근거하는지 최근 날짜부터 적었습니다. 실제로 있었던 수집과 확인만 싣습니다.</p><table class="fact-table"><caption class="sr-only">날짜별 자료 수집·확인 기록</caption><tbody>${rows}</tbody></table>${ledger.missing.length ? `<p class="subtle-note" style="margin-top:14px">아직 기록이 없는 확인: ${esc(ledger.missing.join(' · '))}. 아직 확인하지 않았다는 뜻이며, 홈페이지·채널이나 정보가 없다는 뜻이 아닙니다.</p>` : ''}</section>`;
 }
 
 // ---------- 7. JSON-LD ----------
