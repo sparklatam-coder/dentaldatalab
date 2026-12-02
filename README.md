@@ -25,7 +25,7 @@ npm test
 npm run preview
 ```
 
-`npm test`는 JavaScript 유닛 테스트(`test:unit`), Python 수집기 테스트(`test:python`), 그리고 **이미 만들어진 `dist/`**(또는 `DIST_DIR`)의 모든 생성 HTML에 대한 링크·구조화 데이터·robots 정책·URL 스킴·데이터 정합성 검사(`test:site`)를 차례로 실행합니다. `test:site`는 빌드를 다시 하지 않으므로, 코드 변경을 검증하려면 `npm run test:full`(빌드 후 전체 검사)을 사용하세요. CI(`.github/workflows/tests.yml`)는 push·PR마다 유닛 테스트와 임시 폴더 빌드 + 정적 검사를 실행합니다.
+`npm test`는 JavaScript 유닛 테스트(`test:unit`), Python 수집기 테스트(`test:python`), 그리고 **이미 만들어진 `dist/`**(또는 `DIST_DIR`)의 모든 생성 HTML에 대한 링크·구조화 데이터·robots 정책·URL 스킴·데이터 정합성 검사(`test:site`)를 차례로 실행합니다. `test:site`는 빌드를 다시 하지 않으므로, 코드 변경을 검증하려면 `npm run test:full`(빌드 후 전체 검사)을 사용하세요. 검사 결과는 검사한 빌드 폴더 옆(`dist.qa.json`처럼 `<빌드 폴더>.qa.json`)에 저장되며, 저장소에 기록으로 남기는 `docs/qa-generated.json`은 `QA_REPORT=docs/qa-generated.json npm run test:site`처럼 일부러 지정할 때만 바뀝니다. CI(`.github/workflows/tests.yml`)는 push·PR마다 유닛 테스트와 임시 폴더 빌드 + 정적 검사를 실행합니다.
 
 ## 이번 버전
 

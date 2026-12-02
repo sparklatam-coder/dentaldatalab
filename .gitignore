@@ -1,5 +1,6 @@
 # Generated local builds and tooling
 /dist/
+/*.qa.json
 /.dev-dist/
 /node_modules/
 /artifacts/

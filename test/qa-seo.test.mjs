@@ -23,6 +23,25 @@ test('og:url mismatch, relative @id, skipped heading levels and empty titles are
   assert.match(pageSeoErrors('/a/', doc({ title: ' ' }), D).join(), /empty title/);
 });
 
+test('a missing og:url or a page with no JSON-LD block is an error, not a skipped comparison', () => {
+  const noOg = doc().replace(/<meta property="og:url"[^>]*>/, '');
+  assert.match(pageSeoErrors('/a/', noOg, D).join(), /og:url missing/);
+  assert.doesNotMatch(pageSeoErrors('/a/', noOg, D).join(), /differs/);
+  const noLd = doc().replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/, '');
+  assert.equal(pageSeo(noLd).ldBlocks, 0);
+  assert.match(pageSeoErrors('/a/', noLd, D).join(), /no JSON-LD block/);
+  assert.equal(pageSeo(doc()).ldBlocks, 1);
+});
+
+test('rating and review markup is found at any depth, by key or by @type, in any JSON-LD block', () => {
+  const ld = obj => `<script type="application/ld+json">${JSON.stringify(obj)}</script>`;
+  assert.deepEqual(pageSeo(doc()).ratingMarkup, []);
+  assert.deepEqual(pageSeo(ld({ '@type': 'Dentist', aggregateRating: { ratingValue: 5 } })).ratingMarkup, ['aggregateRating', 'ratingValue']);
+  assert.deepEqual(pageSeo(ld({ '@graph': [{ '@type': 'WebPage' }, { '@type': 'Dentist', review: [] }] })).ratingMarkup, ['review']);
+  assert.deepEqual(pageSeo(ld({ '@type': 'WebPage' }) + ld({ mainEntity: { '@type': ['Thing', 'Review'] } })).ratingMarkup, ['@type Review']);
+  assert.deepEqual(pageSeo(ld({ '@type': 'Dentist', reviewedBy: 'x', additionalProperty: [] })).ratingMarkup, [], 'similar names are not rating markup');
+});
+
 test('duplicate titles are grouped with their routes', () => {
   const pages = [{ route: '/a/', title: 'X' }, { route: '/b/', title: 'Y' }, { route: '/c/', title: 'X' }];
   assert.deepEqual(duplicateMeta(pages, 'title'), [{ value: 'X', routes: ['/a/', '/c/'] }]);
