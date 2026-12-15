@@ -1,6 +1,7 @@
 // Dental-hospital (종별코드 41) institution profile: the answer-first summary, the registered-specialty sentence,
 // regional counts, the update ledger, the hospital-confirmed panel and the JSON-LD extras.
-// 치과의원 (51) pages get nothing from this module: every entry point returns an empty value for them.
+// 치과의원 (51) pages get nothing from this module except clinicConfirmationPanel(), which shows a dated record
+// only when the clinic itself confirmed something. Every other entry point returns an empty value for them.
 // Pure functions: no file, clock or network access. The build passes the parsed data files in.
 // Every statement is the public record, a dated inventory check or a dated hospital confirmation. Nothing here
 // ranks, recommends or compares institutions, and an unknown value is '자료 미확인', never 0.
@@ -85,10 +86,10 @@ export function hospitalRegionContext(c, counts) {
 
 // ---------- 5. hospital-confirmed information ----------
 export const CONFIRMATION_CHANNELS = Object.freeze({email: '이메일', phone: '전화', document: '서면'});
-export const CONFIRMABLE_FIELDS = Object.freeze({phone: '전화번호', website: '홈페이지', bookingUrl: '예약 주소', hours: '진료시간', closedNote: '휴진 안내'});
+export const CONFIRMABLE_FIELDS = Object.freeze({phone: '전화번호', website: '홈페이지', bookingUrl: '예약 주소', hours: '진료시간', hoursNote: '시간 안내', closedNote: '휴진 안내'});
 // A department or desk, never a person: a single Hangul word that ends in a unit suffix. Titles (원장·실장·팀장) name one person and fail.
 const ROLE = /^[가-힣]{0,10}(?:과|팀|실|부|센터|데스크|담당|담당자)$/;
-// closedNote is the only free text a hospital can add, so advertising vocabulary is refused outright (의료법 제56조).
+// closedNote and hoursNote are the only free text an institution can add, so advertising vocabulary is refused outright (의료법 제56조).
 const PROMOTIONAL = /최고|최초|유일|1위|일등|명의|추천|할인|이벤트|특가|무료|보장|완치|만족|첨단|최신|저렴|전문(?!의)/;
 const plainLine = (value, max) => typeof value === 'string' && value === value.trim() && value.length >= 1 && value.length <= max && !/[\r\n\t<>]/.test(value) && !/@|:\/\//.test(value);
 const hasPhoneNumber = value => /\d{2,4}[- .]\d{3,4}[- .]\d{4}/.test(value);
@@ -103,15 +104,17 @@ function validateConfirmedFields(fields, where) {
   for (const key of ['website', 'bookingUrl']) if (key in fields && !confirmedUrl(fields[key])) throw new Error(`${where}: ${key} must be an absolute public http(s) URL`);
   if ('hours' in fields) {
     if (!isPlainObject(fields.hours) || !Object.keys(fields.hours).length) throw new Error(`${where}: hours must list at least one day`);
+    if (!Object.values(fields.hours).some(h => h !== null)) throw new Error(`${where}: hours must give times for at least one day`);
     onlyKeys(fields.hours, DAYS, where + '.fields.hours');
     for (const [day, h] of Object.entries(fields.hours)) {
-      if (!isPlainObject(h)) throw new Error(`${where}: hours.${day} must be {open, close}`);
+      if (h === null) continue; // confirmed as closed that day
+      if (!isPlainObject(h)) throw new Error(`${where}: hours.${day} must be {open, close} or null for closed`);
       onlyKeys(h, ['open', 'close'], `${where}.fields.hours.${day}`);
       const open = hoursMinutes(h.open), close = hoursMinutes(h.close);
       if (open === null || close === null || close <= open) throw new Error(`${where}: hours.${day} needs HH:MM open before close`);
     }
   }
-  if ('closedNote' in fields && (!plainLine(fields.closedNote, 120) || PROMOTIONAL.test(fields.closedNote))) throw new Error(`${where}: closedNote must be one factual line of at most 120 characters`);
+  for (const key of ['hoursNote', 'closedNote']) if (key in fields && (!plainLine(fields[key], 120) || PROMOTIONAL.test(fields[key]))) throw new Error(`${where}: ${key} must be one factual line of at most 120 characters`);
 }
 
 /**
@@ -129,7 +132,7 @@ export function validateHospitalConfirmations(value, clinics) {
     const where = `hospital-confirmed.records[${index}]`;
     if (!isPlainObject(record)) throw new Error(`${where}: must be an object`);
     onlyKeys(record, ['clinicId', 'confirmedOn', 'channel', 'confirmedByRole', 'evidence', 'fields'], where);
-    if (typeof record.clinicId !== 'string' || !isDentalHospital(byId.get(record.clinicId))) throw new Error(`${where}: clinicId must be an existing 종별코드 41 institution`);
+    if (typeof record.clinicId !== 'string' || !byId.has(record.clinicId)) throw new Error(`${where}: clinicId must be an existing institution (종별코드 41 or 51)`);
     if (!isIsoDate(record.confirmedOn)) throw new Error(`${where}: confirmedOn must be a real YYYY-MM-DD date`);
     if (typeof record.channel !== 'string' || !Object.hasOwn(CONFIRMATION_CHANNELS, record.channel)) throw new Error(`${where}: channel must be one of ${Object.keys(CONFIRMATION_CHANNELS).join('|')}`);
     if (typeof record.confirmedByRole !== 'string' || record.confirmedByRole.length < 2 || !ROLE.test(record.confirmedByRole)) throw new Error(`${where}: confirmedByRole must be a department such as 원무과, never a person`);
@@ -151,6 +154,17 @@ const NEUTRAL_LISTING = '확인은 무료이며, 확인 여부는 목록 순서�
 /** A separate, dated panel for what the hospital itself confirmed; without a record, a compact invitation to confirm. */
 export function hospitalConfirmationPanel(c, confirmation = null, {correctionEmail = null} = {}) {
   if (!isDentalHospital(c)) return '';
+  return confirmationPanel(c, confirmation, {correctionEmail, who: '병원'});
+}
+
+/** 치과의원 (51): the dated panel only when the clinic confirmed something; no invitation otherwise. */
+export function clinicConfirmationPanel(c, ctx) {
+  if (!c || isDentalHospital(c)) return '';
+  const confirmation = ctx?.confirmations?.get(c.id)?.[0] ?? null;
+  return confirmation ? confirmationPanel(c, confirmation, {correctionEmail: ctx.correctionEmail ?? null, who: '치과'}) : '';
+}
+
+function confirmationPanel(c, confirmation, {correctionEmail, who}) {
   // The mailto anchor is exactly mailtoLink(): IndexNow reverses Cloudflare's e-mail obfuscation of that one form only.
   const contact = `<div class="condition-links"><a href="${esc(correctionHref(c))}" rel="nofollow">정정·확인 메모 만들기 ${icon('arrow')}</a>${correctionEmail ? mailtoLink(correctionEmail) : ''}</div>`;
   const how = correctionEmail ? '아래 메모 양식이나 이메일로 알려 주세요.' : '아래 메모 양식으로 알려 주세요.';
@@ -162,11 +176,12 @@ export function hospitalConfirmationPanel(c, confirmation = null, {correctionEma
   if (f.website) rows.push(['확인한 홈페이지', externalLink(f.website, f.website)]);
   if (f.bookingUrl) rows.push(['확인한 예약 주소', externalLink(f.bookingUrl, f.bookingUrl)]);
   if (f.hours) {
-    const days = DAYS.filter(day => f.hours[day]);
-    rows.push(['확인한 진료시간', days.map(day => `${esc(DAY_LABELS[day])} ${esc(f.hours[day].open)} ~ ${esc(f.hours[day].close)}`).join('<br>') + (days.length < DAYS.length ? '<small>확인받지 않은 요일은 적지 않았습니다. 휴진을 뜻하지 않습니다.</small>' : '')]);
+    const days = DAYS.filter(day => Object.hasOwn(f.hours, day));
+    rows.push(['확인한 진료시간', days.map(day => `${esc(DAY_LABELS[day])} ${f.hours[day] ? `${esc(f.hours[day].open)} ~ ${esc(f.hours[day].close)}` : '휴진'}`).join('<br>') + (days.length < DAYS.length ? '<small>확인받지 않은 요일은 적지 않았습니다. 휴진을 뜻하지 않습니다.</small>' : '') + '<small>지역·조건별 목록(야간·토요일·일요일 진료)은 심평원 등록 진료시간으로 만들어 이 시간과 다를 수 있습니다.</small>']);
   }
+  if (f.hoursNote) rows.push(['확인한 시간 안내', esc(f.hoursNote)]);
   if (f.closedNote) rows.push(['확인한 휴진 안내', esc(f.closedNote)]);
-  return `<section class="fact-panel" id="hospital-confirmed"><div class="pill-row" style="margin-bottom:14px"><span class="pill">병원 직접 확인</span><span class="pill neutral">${esc(CONFIRMATION_CHANNELS[confirmation.channel])} · ${esc(confirmation.confirmedByRole)}</span></div><h2>병원이 직접 확인한 정보 · 확인일 ${esc(confirmation.confirmedOn)}</h2><p class="subtle-note" style="margin-bottom:16px">이 병원이 직접 확인해 준 항목만 적었습니다. 심평원 등록값을 고치거나 대신하지 않으며, 두 값이 다르면 둘 다 그대로 둡니다. 확인일 이후 바뀌었을 수 있습니다.</p><table class="fact-table"><tbody>${rows.map(([label, html]) => `<tr><th scope="row">${esc(label)}</th><td>${html}</td></tr>`).join('')}</tbody></table><p class="subtle-note" style="margin-top:14px">확인 근거: ${esc(confirmation.evidence)}. ${NEUTRAL_LISTING} 내용이 바뀌었다면 ${how}</p>${contact}</section>`;
+  return `<section class="fact-panel" id="hospital-confirmed"><div class="pill-row" style="margin-bottom:14px"><span class="pill">${who} 직접 확인</span><span class="pill neutral">${esc(CONFIRMATION_CHANNELS[confirmation.channel])} · ${esc(confirmation.confirmedByRole)}</span></div><h2>${who}${who === '병원' ? '이' : '가'} 직접 확인한 정보 · 확인일 ${esc(confirmation.confirmedOn)}</h2><p class="subtle-note" style="margin-bottom:16px">이 ${who}${who === '병원' ? '이' : '가'} 직접 확인해 준 항목만 적었습니다. 심평원 등록값을 고치거나 대신하지 않으며, 두 값이 다르면 둘 다 그대로 둡니다. 확인일 이후 바뀌었을 수 있습니다.</p><table class="fact-table"><tbody>${rows.map(([label, html]) => `<tr><th scope="row">${esc(label)}</th><td>${html}</td></tr>`).join('')}</tbody></table><p class="subtle-note" style="margin-top:14px">확인 근거: ${esc(confirmation.evidence)}. ${NEUTRAL_LISTING} 내용이 바뀌었다면 ${how}</p>${contact}</section>`;
 }
 
 // ---------- 4. update ledger ----------

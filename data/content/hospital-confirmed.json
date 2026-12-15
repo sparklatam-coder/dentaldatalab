@@ -1,1 +1,43 @@
-{"schemaVersion":1,"records":[]}
+{
+  "schemaVersion": 1,
+  "records": [
+    {
+      "clinicId": "c-a9d52cf719d3",
+      "confirmedOn": "2026-12-15",
+      "channel": "email",
+      "confirmedByRole": "담당자",
+      "evidence": "치과가 보낸 정정 요청 이메일. 치과 홈페이지의 진료시간 공지와 같은 내용",
+      "fields": {
+        "hours": {
+          "mon": {
+            "open": "09:30",
+            "close": "18:30"
+          },
+          "tue": {
+            "open": "09:30",
+            "close": "18:30"
+          },
+          "wed": {
+            "open": "09:30",
+            "close": "18:30"
+          },
+          "thu": {
+            "open": "09:30",
+            "close": "18:30"
+          },
+          "fri": {
+            "open": "09:30",
+            "close": "18:30"
+          },
+          "sat": {
+            "open": "09:30",
+            "close": "13:00"
+          },
+          "sun": null
+        },
+        "hoursNote": "점심시간 평일 12:30~14:00. 접수 마감 평일 17:30, 토요일 12:00",
+        "closedNote": "일요일·공휴일 휴진. 야간 진료 없음"
+      }
+    }
+  ]
+}

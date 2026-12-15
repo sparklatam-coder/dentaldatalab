@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url';
 import {
   hospitalSummary, hospitalSpecialtySentence, hospitalRegionCounts, hospitalRegionContext, hospitalLedger, hospitalLedgerPanel,
   snapshotLedgerSource, validateHospitalConfirmations, hospitalConfirmationPanel, sharedChannelUrls, hospitalSchemaExtras,
-  hospitalProfileContext, hospitalLeadPanel, hospitalProfileBlocks, CONFIRMATION_CHANNELS, CONFIRMABLE_FIELDS,
+  hospitalProfileContext, hospitalLeadPanel, hospitalProfileBlocks, clinicConfirmationPanel, CONFIRMATION_CHANNELS, CONFIRMABLE_FIELDS,
 } from '../scripts/hospital-profile.mjs';
 import {mailtoLink} from '../scripts/site-operations.mjs';
 import {undoCloudflareEmailObfuscation} from '../scripts/indexnow.mjs';
@@ -210,12 +210,11 @@ test('hospital-confirmed.json: the empty file and a complete record validate', (
   assert.deepEqual(map.get('c-h1').map(r => r.confirmedOn), ['2026-11-20', '2026-10-02']); // newest first
   for (const role of ['원무과', '행정팀', '경영지원실', '접수데스크', '홍보담당']) assert.equal(validateHospitalConfirmations(file({...record, confirmedByRole: role}), clinics).size, 1, role);
   assert.deepEqual(Object.keys(CONFIRMATION_CHANNELS), ['email', 'phone', 'document']);
-  assert.deepEqual(Object.keys(CONFIRMABLE_FIELDS), ['phone', 'website', 'bookingUrl', 'hours', 'closedNote']);
+  assert.deepEqual(Object.keys(CONFIRMABLE_FIELDS), ['phone', 'website', 'bookingUrl', 'hours', 'hoursNote', 'closedNote']);
   // The file in the repository is valid against the real institutions.
   const data = JSON.parse(fs.readFileSync(path.join(root, 'data/clinics.json'), 'utf8'));
   const real = JSON.parse(fs.readFileSync(path.join(root, 'data/content/hospital-confirmed.json'), 'utf8'));
-  assert.deepEqual(real, {schemaVersion: 1, records: []});
-  assert.equal(validateHospitalConfirmations(real, data.clinics).size, 0);
+  assert.equal(validateHospitalConfirmations(real, data.clinics).size, new Set(real.records.map(r => r.clinicId)).size);
 });
 
 test('hospital-confirmed.json: anything unexpected throws', () => {
@@ -230,10 +229,10 @@ test('hospital-confirmed.json: anything unexpected throws', () => {
   bad(file('c-h1'), /must be an object/);
   bad(file({...record, promotion: '임플란트 상담'}), /unexpected key "promotion"/);
   bad(file({...record, confirmedBy: '홍길동'}), /unexpected key "confirmedBy"/);
-  // clinicId: must exist and be 종별코드 41.
-  bad(file({...record, clinicId: 'c-missing'}), /existing 종별코드 41/);
-  bad(file({...record, clinicId: 'c-c1'}), /existing 종별코드 41/);
-  bad(file({...record, clinicId: undefined}), /existing 종별코드 41/);
+  // clinicId: must exist in the dataset (41 or 51).
+  bad(file({...record, clinicId: 'c-missing'}), /existing institution/);
+  bad(file({...record, clinicId: undefined}), /existing institution/);
+  assert.equal(validateHospitalConfirmations(file({...record, clinicId: 'c-c1'}), clinics).size, 1);
   // confirmedOn: a real calendar date.
   for (const confirmedOn of ['2026-02-30', '2026-2-3', '20261120', '2026-11-20T09:00:00Z', '', null, 20261120]) bad(file({...record, confirmedOn}), /confirmedOn/);
   for (const channel of ['sms', 'kakao', 'Email', '', null]) bad(file({...record, channel}), /channel must be one of email\|phone\|document/);
@@ -251,9 +250,10 @@ test('hospital-confirmed.json: anything unexpected throws', () => {
   bad(withFields({hours: []}), /hours must list at least one day/);
   bad(withFields({hours: {holiday: {open: '09:00', close: '13:00'}}}), /unexpected key "holiday"/);
   bad(withFields({hours: {mon: {open: '09:00', close: '18:00', lunch: '13:00'}}}), /unexpected key "lunch"/);
-  bad(withFields({hours: {mon: '09:00~18:00'}}), /hours\.mon must be \{open, close\}/);
+  bad(withFields({hours: {mon: '09:00~18:00'}}), /hours\.mon must be \{open, close\} or null/);
+  bad(withFields({hours: {sun: null}}), /times for at least one day/);
   for (const pair of [{open: '9:00', close: '18:00'}, {open: '09:00', close: '25:00'}, {open: '18:00', close: '09:00'}, {open: '09:00', close: '09:00'}, {open: '09:00'}, {open: 900, close: 1800}]) bad(withFields({hours: {mon: pair}}), /needs HH:MM open before close/);
-  for (const closedNote of ['', '가'.repeat(121), '두 줄\n안내', '<b>휴진</b>', '자세한 안내 https://example.com', '지역 최고 수준의 진료', '임플란트 할인 이벤트', '교정 전문 병원', 12]) bad(withFields({closedNote}), /closedNote must be one factual line/);
+  for (const key of ['closedNote', 'hoursNote']) for (const note of ['', '가'.repeat(121), '두 줄\n안내', '<b>휴진</b>', '자세한 안내 https://example.com', '지역 최고 수준의 진료', '임플란트 할인 이벤트', '교정 전문 병원', 12]) bad(withFields({[key]: note}), new RegExp(key + ' must be one factual line'));
   // 전문의 is a registered qualification, not advertising vocabulary.
   assert.equal(validateHospitalConfirmations(withFields({closedNote: '전문의 학회 참석일 휴진'}), clinics).size, 1);
   bad(file(record, {...record, fields: {closedNote: '일요일 휴진'}}), /duplicate confirmation/);
@@ -387,7 +387,7 @@ test('JSON-LD extras: several official homepages single none out, and a page sha
 test('context is built once per build and refuses a bad input file', () => {
   assert.throws(() => hospitalProfileContext({snapshot}), /clinics array/);
   assert.throws(() => hospitalProfileContext({clinics, snapshot: '2026-09'}), /snapshot date/);
-  assert.throws(() => hospitalProfileContext({clinics, snapshot, confirmed: file({...record, clinicId: 'c-c1'})}), /existing 종별코드 41/);
+  assert.throws(() => hospitalProfileContext({clinics, snapshot, confirmed: file({...record, clinicId: 'c-missing'})}), /existing institution/);
   const ctx = hospitalProfileContext({clinics, snapshot});
   assert.equal(ctx.observedOn, null);
   assert.equal(ctx.correctionEmail, null);
@@ -430,4 +430,32 @@ test('real data: every 치과병원 gets complete blocks and every 치과의원 
   const empty = hospitalProfileBlocks(data.clinics.find(c => c.typeCode === '51'), ctx, {});
   for (const c of data.clinics) if (c.typeCode !== '41') assert.equal(hospitalProfileBlocks(c, ctx, {assetRecord: assetsById.get(c.id), ctCount: ctCount(c)}), empty);
   assert.deepEqual(empty, {lead: '', tail: '', schema: {}});
+});
+
+test('치과의원 (51): a confirmation shows its own dated panel below the hours, and nothing else changes', () => {
+  const confirmed = {...record, clinicId: 'c-c1', confirmedByRole: '담당자', fields: {
+    hours: {mon: {open: '09:30', close: '18:30'}, sat: {open: '09:30', close: '13:00'}, sun: null},
+    hoursNote: '접수 마감 평일 17:30, 토요일 12:00', closedNote: '일요일·공휴일 휴진. 야간 진료 없음'}};
+  const ctx = context({confirmed: file(confirmed)});
+  // The hospital-only blocks stay empty: no summary, ledger, invitation or schema extras for 51.
+  assert.deepEqual(hospitalProfileBlocks(clinic, ctx, {ctCount: 2}), {lead: '', tail: '', schema: {}});
+  assert.equal(hospitalConfirmationPanel(clinic, confirmed), '');
+  const html = clinicConfirmationPanel(clinic, ctx), t = text(html);
+  assert.match(html, /^<section class="fact-panel" id="hospital-confirmed">/);
+  assert.match(t, /치과가 직접 확인한 정보 · 확인일 2026-11-20/);
+  assert.match(t, /치과 직접 확인 이메일 · 담당자/);
+  assert.match(t, /월요일 09:30 ~ 18:30 토요일 09:30 ~ 13:00 일요일 휴진/);
+  assert.match(t, /확인받지 않은 요일은 적지 않았습니다/); // tue–fri were not in this record
+  assert.match(t, /확인한 시간 안내 접수 마감 평일 17:30, 토요일 12:00/);
+  assert.match(t, /지역·조건별 목록\(야간·토요일·일요일 진료\)은 심평원 등록 진료시간으로 만들어/);
+  assert.match(t, /심평원 등록값을 고치거나 대신하지 않으며, 두 값이 다르면 둘 다 그대로 둡니다/);
+  assert.doesNotMatch(t, /병원이 직접|이 병원/);
+  // No record, or a 치과병원: nothing here (the hospital keeps its panel in the page tail).
+  assert.equal(clinicConfirmationPanel(clinic, context()), '');
+  assert.equal(clinicConfirmationPanel(hospital, context({confirmed: file(record)})), '');
+  assert.equal(clinicConfirmationPanel(undefined, ctx), '');
+  // Every day confirmed: no note about unconfirmed days.
+  const week = Object.fromEntries(['mon', 'tue', 'wed', 'thu', 'fri', 'sat'].map(d => [d, {open: '09:30', close: '18:30'}]));
+  const full = clinicConfirmationPanel(clinic, context({confirmed: file({...confirmed, fields: {hours: {...week, sun: null}}})}));
+  assert.doesNotMatch(text(full), /확인받지 않은 요일/);
 });
