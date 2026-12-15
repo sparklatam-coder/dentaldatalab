@@ -459,3 +459,47 @@ test('치과의원 (51): a confirmation shows its own dated panel below the hour
   const full = clinicConfirmationPanel(clinic, context({confirmed: file({...confirmed, fields: {hours: {...week, sun: null}}})}));
   assert.doesNotMatch(text(full), /확인받지 않은 요일/);
 });
+
+test('reported HIRA change: the confirmed hours replace the registered ones until a file dated on or after the report', async () => {
+  const {reportedRegistrationHours, effectiveHours} = await import('../scripts/hospital-profile.mjs');
+  const {reportedHoursPanel} = await import('../scripts/clinic-hours.mjs');
+  const hours = {mon: {open: '09:30', close: '18:30'}, sat: {open: '09:30', close: '13:00'}, sun: null};
+  const reported = {...record, clinicId: 'c-c1', confirmedOn: '2026-12-15', confirmedByRole: '담당자', registrationUpdateReported: true, fields: {hours}};
+  // Validation: only `true`, and only with confirmed hours.
+  assert.equal(validateHospitalConfirmations(file(reported), clinics).size, 1);
+  for (const flag of [false, 'yes', 1, null]) assert.throws(() => validateHospitalConfirmations(file({...reported, registrationUpdateReported: flag}), clinics), /registrationUpdateReported/);
+  assert.throws(() => validateHospitalConfirmations(file({...reported, fields: {closedNote: '일요일 휴진'}}), clinics), /registrationUpdateReported/);
+  // In use only while the published file predates the report; only the newest record counts.
+  const map = validateHospitalConfirmations(file(reported), clinics);
+  assert.deepEqual([...reportedRegistrationHours(map, '2026-09-30').keys()], ['c-c1']);
+  assert.equal(reportedRegistrationHours(map, '2026-12-31').size, 0);
+  assert.equal(reportedRegistrationHours(map, '2026-12-15').size, 0);
+  assert.equal(reportedRegistrationHours(map, null).size, 0);
+  const newer = validateHospitalConfirmations(file(reported, {...record, clinicId: 'c-c1', confirmedOn: '2026-12-20', fields: {closedNote: '연말 휴진'}}), clinics);
+  assert.equal(reportedRegistrationHours(newer, '2026-09-30').size, 0);
+  // Reported days replace, a day reported closed has no times, other days keep the registered value.
+  const registered = {mon: {open: '09:30', close: '19:00'}, tue: {open: '14:00', close: '19:00'}, sat: {open: '10:00', close: '13:00'}, sun: {open: null, close: null}};
+  const eff = effectiveHours(registered, hours);
+  assert.deepEqual(eff.mon, {open: '09:30', close: '18:30'});
+  assert.deepEqual(eff.tue, {open: '14:00', close: '19:00'});
+  assert.deepEqual(eff.sat, {open: '09:30', close: '13:00'});
+  assert.deepEqual(eff.sun, {open: null, close: null});
+  assert.deepEqual(eff.wed, {open: null, close: null});
+  assert.deepEqual(Object.keys(eff), ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']);
+  // The confirmation panel says the hours are in use while they are, and what the page uses afterwards.
+  const inUse = text(clinicConfirmationPanel(clinic, context({confirmed: file(reported)})));
+  assert.match(inUse, /심평원 등록 치과가 이 시간으로 심평원 등록을 변경했다고 알려 왔습니다\. 지금 공개된 심평원 자료\(2026-09-30 기준\)에는 아직 변경 전 값이 있어/);
+  assert.match(inUse, /그 변경이 담긴 심평원 공개 자료가 나올 때까지 진료시간 칸과 지역·조건별 목록에 이 시간을 씁니다/);
+  assert.doesNotMatch(inUse, /심평원 등록값을 고치거나 대신하지 않으며|목록\(야간·토요일·일요일 진료\)은 심평원 등록 진료시간으로/);
+  const later = text(clinicConfirmationPanel(clinic, hospitalProfileContext({clinics, snapshot: '2026-12-31', confirmed: file(reported)})));
+  assert.match(later, /치과가 2026-12-15에 이 시간으로 심평원 등록을 변경했다고 알려 왔습니다\. 진료시간 칸과 목록은 그 뒤 공개된 심평원 자료\(2026-12-31 기준\)를 씁니다/);
+  assert.match(later, /심평원 등록값을 고치거나 대신하지 않으며/);
+  // The hours panel: reported hours first with the date, registered values kept below, closed by default.
+  const panel = reportedHoursPanel({confirmedOn: '2026-12-15', hours}, {registered, registeredHtml: '<table data-registered></table>', snapshot: '2026-09-30'});
+  const t = text(panel);
+  assert.match(t, /기관 확인 · 심평원 등록 변경 2026-12-15 확인/);
+  assert.match(t, /월요일 09:30 ~ 18:30 화요일 14:00 ~ 19:00 기관이 알려 오지 않은 요일이라 심평원 2026-09-30 등록값입니다\./);
+  assert.match(t, /토요일 09:30 ~ 13:00 일요일 휴진/);
+  assert.match(panel, /<details class="hours-registered"><summary>심평원 등록 진료시간 · 2026-09-30 기준 \(변경 전\)<\/summary>[\s\S]*<table data-registered><\/table><\/details>/);
+  assert.doesNotMatch(panel, /<details[^>]* open/);
+});

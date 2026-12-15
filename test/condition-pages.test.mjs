@@ -133,3 +133,21 @@ test('district pages reuse the hub share card only when it exists, so a missing 
   assert.equal(pages.get('/regions/110000/110001/night/').ogImage, undefined, 'no night card in this fixture');
   assert.equal(pages.get('/conditions/saturday/').ogImage, undefined, 'hubs resolve their own card in build.mjs');
 });
+
+test('a reported HIRA change is explained on the time-based lists that include its district, nowhere else', () => {
+  const {clinics, regions} = fixture();
+  // build.mjs marks an institution whose hours come from a reported HIRA change; here one 강남구 clinic.
+  clinics[0].hoursReported = {confirmedOn: '2026-12-15', hours: {}};
+  const pages = new Map();
+  registerConditionPages({page: (route, opts) => pages.set(route, opts), clinics, regions, domain: 'https://example.test', snapshotDate: '2026-09-30'});
+  const note = '그 뒤 심평원 등록 진료시간을 변경했다고 알려 온 1곳은 알려 온 시간으로 반영했으며';
+  for (const slug of ['night', 'saturday', 'sunday']) assert(pages.get(`/conditions/${slug}/`).body.includes(note), slug);
+  assert(!pages.get('/conditions/specialist/').body.includes(note));
+  const district = [...pages.entries()].filter(([route]) => /^\/regions\/110000\/110001\/(night|saturday)\/$/.test(route));
+  assert(district.length >= 1);
+  for (const [route, opts] of district) assert(opts.body.includes(note), route);
+  for (const [route, opts] of pages) if (route.startsWith('/regions/110000/110002/')) assert(!opts.body.includes('변경했다고 알려 온'), route);
+  // Without any report the pages carry no such note.
+  const plain = render();
+  for (const [, opts] of plain.pages) assert(!opts.body.includes('변경했다고 알려 온'));
+});
