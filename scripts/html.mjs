@@ -1,8 +1,18 @@
+import { domainToUnicode } from 'node:url';
 import { esc, icon, safeWebsite } from '../src/shared.mjs';
 import { clinicUrl } from '../src/shared.mjs';
 
 // Absolute http(s) URL without credentials, or null. Relative values and other schemes never become hrefs.
 export const externalUrl = value => typeof value === 'string' && /^https?:\/\//i.test(value) ? safeWebsite(value) : null;
+
+// Link text for a URL. A Korean domain (stored as punycode, xn--…) is shown the way people type it, e.g.
+// https://평촌신세계치과.com/; the href keeps the ASCII form. Anything that does not parse is returned unchanged.
+export function readableUrl(value) {
+  try {
+    const host = new URL(value).hostname, shown = domainToUnicode(host);
+    return shown && shown !== host ? String(value).replace(host, shown) : value;
+  } catch { return value; }
+}
 
 // The single way page modules render an outbound link. An invalid URL degrades to plain text instead of
 // shipping whatever the data file contained.

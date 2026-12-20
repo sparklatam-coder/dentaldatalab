@@ -39,6 +39,43 @@
         "closedNote": "일요일·공휴일 휴진. 야간 진료 없음"
       },
       "registrationUpdateReported": true
+    },
+    {
+      "clinicId": "c-d772a111f15a",
+      "confirmedOn": "2026-12-20",
+      "channel": "email",
+      "confirmedByRole": "담당자",
+      "evidence": "치과가 보낸 정정 요청(사업자등록증 사본 첨부). 치과 홈페이지의 진료시간 안내와 같은 내용",
+      "fields": {
+        "phone": "031-385-2882",
+        "website": "https://평촌신세계치과.com",
+        "hours": {
+          "mon": {
+            "open": "09:30",
+            "close": "18:30"
+          },
+          "tue": {
+            "open": "09:30",
+            "close": "18:30"
+          },
+          "wed": null,
+          "thu": {
+            "open": "09:30",
+            "close": "18:30"
+          },
+          "fri": {
+            "open": "09:30",
+            "close": "18:30"
+          },
+          "sat": {
+            "open": "09:30",
+            "close": "14:00"
+          },
+          "sun": null
+        },
+        "hoursNote": "점심시간 평일 13:00~14:30",
+        "closedNote": "매주 수요일·일요일·공휴일 휴진(12월 25일 성탄절 포함)"
+      }
     }
   ]
 }

@@ -26,6 +26,9 @@ test('without a verified place the map link is an honest name/address search', (
   assert.match(links[0].href, /^https:\/\/map\.naver\.com\/p\/search\//);
   assert.equal(links[2].href, 'https://www.registered.example/');
   assert.equal(links[2].sub, 'registered.example');
+  const korean = clinicActionLinks(clinic({website: 'https://평촌신세계치과.com'}), {assets: []}).find(l => l.kind === 'homepage');
+  assert.equal(korean.sub, '평촌신세계치과.com', 'a Korean domain is labelled in Korean, not as xn--');
+  assert.equal(korean.href, 'https://xn--989a5d806dprb80x90bqwq.com/');
 });
 
 test('markup escapes values and tags every hand-off for measurement', () => {

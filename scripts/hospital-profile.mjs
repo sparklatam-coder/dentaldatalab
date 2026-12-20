@@ -6,7 +6,7 @@
 // Every statement is the public record, a dated inventory check or a dated hospital confirmation. Nothing here
 // ranks, recommends or compares institutions, and an unknown value is '자료 미확인', never 0.
 import {esc, fmt, icon, localDate, singlePhone, hoursMinutes, DAY_LABELS} from '../src/shared.mjs';
-import {externalLink, externalUrl} from './html.mjs';
+import {externalLink, externalUrl, readableUrl} from './html.mjs';
 import {DAYS, hasText, isIsoDate} from './common.mjs';
 import {isDentalHospital, topicParticle, specialtyGroups} from './hospital-content.mjs';
 import {mailtoLink} from './site-operations.mjs';
@@ -199,8 +199,8 @@ function confirmationPanel(c, confirmation, {correctionEmail, snapshot = null, w
   const reported = confirmation.registrationUpdateReported === true && Boolean(f.hours);
   const inUse = reported && isIsoDate(snapshot) && confirmation.confirmedOn > snapshot;
   if (f.phone) rows.push(['확인한 전화번호', `<a href="tel:${esc(singlePhone(f.phone))}">${esc(f.phone)}</a>`]);
-  if (f.website) rows.push(['확인한 홈페이지', externalLink(f.website, f.website)]);
-  if (f.bookingUrl) rows.push(['확인한 예약 주소', externalLink(f.bookingUrl, f.bookingUrl)]);
+  if (f.website) rows.push(['확인한 홈페이지', externalLink(f.website, readableUrl(f.website))]);
+  if (f.bookingUrl) rows.push(['확인한 예약 주소', externalLink(f.bookingUrl, readableUrl(f.bookingUrl))]);
   if (f.hours) {
     const days = DAYS.filter(day => Object.hasOwn(f.hours, day));
     rows.push(['확인한 진료시간', days.map(day => `${esc(DAY_LABELS[day])} ${f.hours[day] ? `${esc(f.hours[day].open)} ~ ${esc(f.hours[day].close)}` : '휴진'}`).join('<br>') + (days.length < DAYS.length ? '<small>확인받지 않은 요일은 적지 않았습니다. 휴진을 뜻하지 않습니다.</small>' : '') + (inUse ? '' : '<small>지역·조건별 목록(야간·토요일·일요일 진료)은 심평원 등록 진료시간으로 만들어 이 시간과 다를 수 있습니다.</small>')]);

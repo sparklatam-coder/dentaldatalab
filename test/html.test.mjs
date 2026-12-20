@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { externalLink, externalUrl, internalLink, textContent, reportTable, csv, pct } from '../scripts/html.mjs';
+import { externalLink, externalUrl, internalLink, readableUrl, textContent, reportTable, csv, pct } from '../scripts/html.mjs';
 import { esc } from '../src/shared.mjs';
 
 test('externalLink only emits anchors for absolute http(s) URLs and escapes everything', () => {
@@ -49,4 +49,13 @@ test('csv emits a BOM, CRLF rows, quoted cells with doubled quotes, and empty ce
 test('internalLink accepts only root-relative paths and never a scheme or protocol-relative URL', () => {
   assert.equal(internalLink('/data/clinic-assets/records/c-1.json', '기관별 JSON'), '<a href="/data/clinic-assets/records/c-1.json">기관별 JSON</a>');
   for (const bad of ['//evil.example/x', 'https://clinic.example/', 'javascript:alert(1)', 'data/x.json', '', null, '/a b']) assert.equal(internalLink(bad, 'L <'), 'L &lt;', String(bad));
+});
+
+test('readableUrl shows a Korean domain in Korean and leaves every other value alone', () => {
+  assert.equal(readableUrl('https://xn--989a5d806dprb80x90bqwq.com/sub/sub5_5.php'), 'https://평촌신세계치과.com/sub/sub5_5.php');
+  assert.equal(readableUrl('https://평촌신세계치과.com'), 'https://평촌신세계치과.com');
+  assert.equal(readableUrl('https://clinic.example/a?b=1'), 'https://clinic.example/a?b=1');
+  for (const odd of ['not a url', '', null, undefined]) assert.equal(readableUrl(odd), odd);
+  assert.equal(externalLink('https://xn--989a5d806dprb80x90bqwq.com/', readableUrl('https://xn--989a5d806dprb80x90bqwq.com/')),
+    '<a href="https://xn--989a5d806dprb80x90bqwq.com/" target="_blank" rel="noopener noreferrer">https://평촌신세계치과.com/<span class="sr-only"> (새 창)</span></a>', 'the href stays ASCII');
 });

@@ -2,13 +2,14 @@
 // Only links the inventory already treats as active (official / linked) or the clinic's registered homepage are used;
 // candidate links stay disabled exactly as in the asset panel. Every hand-off carries data-outbound/data-clinic so
 // click measurement can hook in without changing this markup.
+import {domainToUnicode} from 'node:url';
 import {esc, singlePhone, safeWebsite} from '../src/shared.mjs';
 import {assetUrl} from './clinic-assets.mjs';
 import {safeGeneratedSearchUrl} from './naver-hours-coverage.mjs';
 
 const ACTIVE = new Set(['official', 'linked']);
 const active = (record, kind) => (record?.assets ?? []).find(a => a.kind === kind && ACTIVE.has(a.ownership) && assetUrl(a.url)) ?? null;
-const host = url => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; } };
+const host = url => { try { const h = new URL(url).hostname; return (domainToUnicode(h) || h).replace(/^www\./, ''); } catch { return ''; } };
 
 /** A verified Naver place link opens the same place in the app or mobile web instead of the desktop iframe page. */
 export function naverPlaceLink(url) {
