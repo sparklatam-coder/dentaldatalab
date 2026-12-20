@@ -44,7 +44,8 @@ export function latestNaverHours(record){
 // copy a weekday group to missing days, or turn dated closures into regular ones.
 export function splitObservedHours(raw){
   const text=String(raw).trim();
-  const matches=[...text.matchAll(/(?:^|\s)([월화수목금토일])(\(\d{1,2}\/\d{1,2}\))?\s+(?=\d{1,2}:\d{2}|정기휴무|휴무)/g)];
+  // The date can be followed by a holiday name before the time, e.g. 금(12/25) 성탄절 10:00.
+  const matches=[...text.matchAll(/(?:^|\s)([월화수목금토일])(\(\d{1,2}\/\d{1,2}\))?\s+(?=(?:[가-힣]{2,12}\s+)?\d{1,2}:\d{2}|정기휴무|휴무)/g)];
   if(matches.length!==7||new Set(matches.map(m=>m[1])).size!==7)return {raw:text,rows:[],status:null,notes:[]};
   const notes=[];
   const rows=matches.map((m,i)=>{
@@ -59,15 +60,22 @@ export function splitObservedHours(raw){
 function displayDetail(value){return esc(value.replace(/ (?=\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}\s*휴게시간)/g,'\n').replace(/ (?=\d{1,2}:\d{2}(?:,\s*\d{1,2}:\d{2})*\s*접수마감)/g,'\n'));}
 function additionalText(value){return typeof value==='string'?value:Array.isArray(value)?value.join(' · '):value==null?'':JSON.stringify(value);}
 
-export function clinicHoursPanel(record,{registeredHtml,snapshot}){
+export function clinicHoursPanel(record,{registeredHtml,snapshot,confirmationHtml='',registeredHoursAvailable=true,confirmedHours}){
   const hours=latestNaverHours(record);
   const intro='<h2>진료시간</h2>';
   const caution='<p class="subtle-note">확인일에 표시된 안내입니다. 공휴일·임시휴진·접수 마감은 방문 전 원문에서 다시 확인해 주세요.</p>';
-  if(!hours)return `<section class="fact-panel clinic-hours" id="hours">${intro}<div class="pill-row"><span class="pill neutral">심평원 등록 자료</span><span class="mini-label">${esc(snapshot)} 기준</span></div><p class="subtle-note">기관 식별과 본문 확인을 마친 네이버 진료시간 자료가 아직 없습니다. 아래는 심평원 등록값입니다.</p>${hoursStatusNotice(record?.naverHoursStatus)}${registeredHtml}</section>`;
+  if(!hours)return `<section class="fact-panel clinic-hours" id="hours">${intro}<div class="pill-row"><span class="pill neutral">심평원 등록 자료</span><span class="mini-label">${esc(snapshot)} 기준</span></div><p class="subtle-note">기관 식별과 본문 확인을 마친 네이버 진료시간 자료가 아직 없습니다. 아래는 심평원 등록값입니다.</p>${hoursStatusNotice(record?.naverHoursStatus)}${registeredHtml}</section>${confirmationHtml}`;
   const schedule=splitObservedHours(hours.raw);
   const table=schedule.rows.length?`<table class="fact-table observed-hours"><caption class="sr-only">네이버지도에 표시된 진료시간과 휴게·접수 안내</caption><tbody>${schedule.rows.map(r=>`<tr><th scope="row">${esc(r.label)}</th><td>${displayDetail(r.detail)}</td></tr>`).join('')}</tbody></table>`:`<div class="observed-hours-text">${esc(schedule.raw)}</div>`;
   const extra=[...schedule.notes,additionalText(hours.additional)].filter(Boolean);
-  return `<section class="fact-panel clinic-hours" id="hours">${intro}<div class="pill-row"><span class="pill">네이버지도 안내</span><span class="mini-label">${localDate(hours.checkedAt)} 확인</span><a class="text-link" href="${esc(hours.url)}" target="_blank" rel="noopener noreferrer">네이버지도 원문 ↗</a></div>${table}${extra.length?`<div class="hours-notes"><strong>추가 시간·휴무 안내</strong><small class="subtle-note" style="display:block">${localDate(hours.checkedAt)} 확인 당시 문구입니다. 이미 지난 날짜의 안내가 남아 있을 수 있습니다.</small>${extra.map(s=>`<p>${esc(s)}</p>`).join('')}</div>`:''}${caution}<details class="hours-original"><summary>수집한 시간 안내 원문</summary>${schedule.status?`<p class="subtle-note">관찰 당시 상태: ${esc(schedule.status.replace(/휴무매주/g,'휴무 · 매주'))}</p>`:''}<p>${esc(schedule.raw)}</p></details><details class="hours-registered"><summary>심평원 등록 진료시간 · ${esc(snapshot)} 기준</summary><p class="subtle-note">심평원 원자료와 네이버지도 안내는 출처·확인 시점이 다릅니다. 아래 등록값은 원자료 그대로 보존했습니다.</p>${registeredHtml}</details></section>`;
+  const observed=`<div class="pill-row"><span class="pill">네이버지도 안내</span><span class="mini-label">${localDate(hours.checkedAt)} 확인</span><a class="text-link" href="${esc(hours.url)}" target="_blank" rel="noopener noreferrer">네이버지도 원문 ↗</a></div>${table}${extra.length?`<div class="hours-notes"><strong>추가 시간·휴무 안내</strong><small class="subtle-note" style="display:block">${localDate(hours.checkedAt)} 확인 당시 문구입니다. 이미 지난 날짜의 안내가 남아 있을 수 있습니다.</small>${extra.map(s=>`<p>${esc(s)}</p>`).join('')}</div>`:''}${caution}`;
+  const registered=`<details class="hours-registered"><summary>심평원 등록 진료시간 · ${esc(snapshot)} 기준</summary><p class="subtle-note">심평원 원자료와 네이버지도 안내는 출처·확인 시점이 다릅니다. 아래 등록값은 원자료 그대로 보존했습니다.</p>${registeredHtml}</details>`;
+  // A dated holiday on the map can differ from the clinic's normal weekday schedule.
+  // Lead with the complete clinic week only when the registered schedule is absent.
+  if(confirmationHtml && registeredHoursAvailable===false && confirmedHours && Object.keys(DAY_LABELS).every(day=>Object.hasOwn(confirmedHours,day))){
+    return `<div id="hours">${confirmationHtml}<section class="fact-panel clinic-hours"><h2>다른 출처의 진료시간</h2><details class="hours-original"><summary>네이버지도 · ${localDate(hours.checkedAt)} 확인</summary><p class="subtle-note">확인 당시의 시간표입니다. 날짜가 적힌 요일에는 해당 날짜의 일정이 표시됩니다.</p>${observed}</details>${registered}</section></div>`;
+  }
+  return `<section class="fact-panel clinic-hours" id="hours">${intro}${observed}<details class="hours-original"><summary>수집한 시간 안내 원문</summary>${schedule.status?`<p class="subtle-note">관찰 당시 상태: ${esc(schedule.status.replace(/휴무매주/g,'휴무 · 매주'))}</p>`:''}<p>${esc(schedule.raw)}</p></details>${registered}</section>${confirmationHtml}`;
 }
 
 // The institution reported filing these hours with HIRA after the published file's reference date. They lead the panel

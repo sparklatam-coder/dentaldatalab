@@ -203,3 +203,27 @@ test('observed text and additional notes are escaped while raw source observatio
     assert.equal(JSON.stringify(realRecord), realBefore);
   }
 });
+
+test('a full clinic week leads when registered hours are absent and the map shows a dated holiday', () => {
+  const record = {naverPlaceObservations: [observation({
+    fields: {hours: '월 09:00 - 18:00 화 09:00 - 18:00 수 정기휴무 (매주 수요일) 목 09:00 - 18:00 금(12/25) 성탄절 10:00 - 18:00 13:00 - 13:30 휴게시간 토 10:00 - 18:00 일 10:00 - 18:00'},
+  })]};
+  const weekday = {open: '09:00', close: '18:00'}, weekend = {open: '10:00', close: '18:00'};
+  const confirmedHours = {mon: weekday, tue: weekday, wed: null, thu: weekday, fri: weekday, sat: weekend, sun: weekend};
+  const confirmationHtml = '<section id="hospital-confirmed">금요일 09:00 ~ 18:00</section>';
+  const opts = {...options, registeredHoursAvailable: false, confirmationHtml, confirmedHours};
+  const html = clinicHoursPanel(record, opts);
+  assert(html.startsWith('<div id="hours">' + confirmationHtml));
+  assert.equal(html.split(confirmationHtml).length, 2);
+  assert.match(html, /<details class="hours-original"><summary>네이버지도/);
+  assert.match(html, /금요일 \(12\/25\)<\/th><td>성탄절 10:00 - 18:00\n13:00 - 13:30 휴게시간/);
+  assert(html.includes(mapUrl) && html.includes(options.registeredHtml));
+  for (const fallback of [
+    clinicHoursPanel(record, {...opts, registeredHoursAvailable: true}),
+    clinicHoursPanel(record, {...opts, confirmedHours: {fri: weekday}}),
+    clinicHoursPanel(undefined, opts),
+  ]) {
+    assert(fallback.endsWith(confirmationHtml));
+    assert(fallback.includes(options.registeredHtml));
+  }
+});

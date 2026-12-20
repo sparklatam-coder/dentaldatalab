@@ -32,7 +32,7 @@ npm run preview
 2026-11-26 반영: 치과병원(종별코드 41) 248곳을 기준 페이지로 다듬고, 집계 데이터를 출처 표시 조건으로 공개했습니다. 순위·평가·추천, 유료 노출, 건당 수수료는 만들지 않습니다.
 
 - 치과병원 상세: 요약, 항목별 갱신 기록, 기관 확인 정보(`data/content/hospital-confirmed.json`), 기관별 질문 5개의 FAQ 마크업, `Dentist` JSON-LD. 구현은 `scripts/hospital-profile.mjs`, `scripts/hospital-content.mjs`
-- 기관 확인 정보는 치과의원에도 기록할 수 있습니다. 치과의원은 기록이 있을 때만 진료시간 바로 아래에 확인일을 붙인 별도 패널(`clinicConfirmationPanel`)로 보이며, 심평원 등록값과 지역·조건별 목록은 바꾸지 않습니다.
+- 기관 확인 정보는 치과의원에도 기록할 수 있습니다. 치과의원은 기록이 있을 때만 진료시간 옆에 확인일을 붙인 별도 패널(`clinicConfirmationPanel`)을 표시합니다. 심평원에 등록된 시간이 없고 네이버 시간표와 치과가 확인한 일주일 전체 일정이 함께 있으면 치과 안내를 먼저 보여 줍니다. 이때 심평원 등록값과 지역·조건별 목록은 바꾸지 않습니다.
 - 치과의원 상세의 색인 단계: 진료시간·치과전문의·확인된 채널·네이버 관찰이 하나도 없는 페이지는 `noindex,follow`로 내보내고 sitemap에서 뺍니다. 페이지와 내부 링크는 그대로입니다. 되돌릴 때는 `scripts/seo.mjs`의 `THIN_CLINIC_POLICY`를 `'index'`로 바꿔 다시 배포합니다. 빌드마다 `seo-indexing.json`에 단계별 수를 남깁니다
 - `/data/open/`, `/press/`: 리포트 집계 JSON·CSV를 CC BY 4.0(출처 표시)으로 공개하고, 기사·글에 옮길 주요 수치와 출처 표기 문구를 모았습니다. 기관 단위 자료와 네이버 관찰값은 대상이 아닙니다. 보도자료 초안은 `node scripts/press-release.mjs`로 만들며 `docs/press/`에 둡니다(발송하지 않음)
 - `/hospitals/info-card/`: 치과병원이 자기 홈페이지에 넣는 ‘등록 정보 확인’ 카드. 인증·추천·평가 표시가 아니며 사용 여부가 목록 순서에 영향을 주지 않습니다(`scripts/hospital-info-card.mjs`)

@@ -287,7 +287,7 @@ function addHomepageScans({crawl,byId,add}){
     }
   }
 }
-function addResearchBatches({batches,byId,bookingCaptures,add}){
+function addResearchBatches({batches,byId,bookingCaptures,add,maps}){
   for(const batch of batches)for(const r of batch.records??[]){
     const record=byId.get(r.clinicId);if(!record||record.name!==r.name)throw new Error('Asset institution mismatch: '+r.clinicId);
     record.researched=record.researched||r.researched!==false;
@@ -304,7 +304,10 @@ function addResearchBatches({batches,byId,bookingCaptures,add}){
       const matched=(nameMatch&&((phoneMatch&&(!f.address||sameJurisdiction))||addressMatch))||(nameVariantReviewed&&sameJurisdiction&&(phoneMatch||addressMatch)),proof=[];
       const stored=record.naverPlaceObservations.at(-1);stored.identityMatch=matched;stored.identityComparison={nameMatch,nameVariantReviewed,phoneMatch,addressMatch,sameJurisdiction};
       if(nameMatch||nameVariantReviewed)proof.push({field:'name',value:f.name,sourceUrl:url});if(phoneMatch)proof.push({field:'phone',value:f.phone,sourceUrl:url});if(addressMatch)proof.push({field:'address',value:f.address,sourceUrl:url});
-      add(r.clinicId,{kind:'naverMap',url,ownership:matched?'official':'candidate',bodyStatus:'read',evidenceUrls:[url],identityEvidence:proof,notes:matched?'네이버지도 공개 본문의 기관명과 전화 또는 같은 지역의 도로명·건물번호를 공공 원자료와 대조했습니다.'+(nameVariantReviewed?' 명칭 표기 차이 검토: '+o.identityReview.reason:''):'네이버지도 본문 관찰. 기관명·주소/전화 자동 일치 조건은 충족하지 않아 귀속 후보를 유지합니다.'},o.checkedAt??record.checkedAt,matched?3:2);
+      // A matched Place body can refresh the same map URL previously verified only as a homepage link.
+      const linkedMap=maps.get(r.clinicId).get(key({kind:'naverMap',url}));
+      const verifiedLink=linkedMap?.sourcePriority===CODE_VERIFIED_PRIORITY&&linkedMap.provenance?.some(p=>p.type==='verified_homepage_channel');
+      add(r.clinicId,{kind:'naverMap',url,ownership:matched?'official':'candidate',bodyStatus:'read',evidenceUrls:[url],identityEvidence:proof,notes:matched?'네이버지도 공개 본문의 기관명과 전화 또는 같은 지역의 도로명·건물번호를 공공 원자료와 대조했습니다.'+(nameVariantReviewed?' 명칭 표기 차이 검토: '+o.identityReview.reason:''):'네이버지도 본문 관찰. 기관명·주소/전화 자동 일치 조건은 충족하지 않아 귀속 후보를 유지합니다.'},o.checkedAt??record.checkedAt,matched?(verifiedLink?CODE_VERIFIED_PRIORITY:3):2);
 
     }
   }

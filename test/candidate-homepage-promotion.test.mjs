@@ -183,3 +183,26 @@ test('loadAssetInventory reads candidate-homepages.json with the candidate_homep
   assert.equal(website(loadAssetInventory(root, { ...metadata, clinics: [clinic()] })).ownership, 'candidate');
   assert.equal(linkableAsset(website(loadAssetInventory(root, { ...metadata, clinics: [clinic()] }))), false);
 });
+
+test('a later matched Naver body updates a verified homepage map link without losing its provenance', () => {
+  const map = 'https://map.naver.com/p/entry/place/1174143610';
+  const sourceUrl = 'https://m.place.naver.com/hospital/1174143610/home';
+  const place = (checkedAt, address) => {
+    const c = clinic();
+    const result = buildAssetInventory([c], {
+      ...metadata, crawl: {results: [check({links: [{kind: 'naverMap', url: map}]})]},
+      batches: [{records: [{clinicId: c.id, name: c.name, naverPlaceObservations: [
+        {sourceUrl, checkedAt, bodyStatus: 'read', fields: {name: c.name, address}},
+      ]}]}],
+    });
+    return result.records[0].assets.find(a => a.kind === 'naverMap');
+  };
+  const later = '2026-12-21T08:18:00+09:00';
+  const fresh = place(later, clinic().address);
+  assert.equal(fresh.ownership, 'official');
+  assert.equal(fresh.bodyStatus, 'read');
+  assert.equal(fresh.checkedAt, later);
+  assert(fresh.provenance.some(p => p.type === 'verified_homepage_channel'));
+  assert.equal(place(discovered, clinic().address).ownership, 'linked');
+  assert.equal(place(later, '경기도 양주시 검증로 99').ownership, 'linked');
+});
