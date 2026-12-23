@@ -432,11 +432,62 @@ export function buildAssetInventory(clinics,options={}){
   for(const phase of INVENTORY_PHASES)phase(context);
   return finalizeInventory(context);
 }
+// Public channel pages read by scripts/collect-channel-observations.py. One fetchable page per channel root, or null
+// for URLs that are not a channel root the collector reads (posts, videos, search pages, other hosts).
+export const CHANNEL_OBSERVATION_FILE='channel-observations.json';
+export function channelPage(kind,raw){
+  let u;try{u=new URL(raw);}catch{return null;}
+  const host=u.hostname.replace(/^(www|m)\./,'').toLowerCase(),parts=u.pathname.split('/').filter(Boolean);
+  if(kind==='naverBlog'){
+    if(host!=='blog.naver.com')return null;
+    const id=u.searchParams.get('blogId')||(parts[0]&&!/\.(naver|nhn)$/i.test(parts[0])?parts[0]:null);
+    return id&&/^[A-Za-z0-9_-]{2,40}$/.test(id)?{key:'naverBlog:'+id.toLowerCase(),fetchUrl:'https://m.blog.naver.com/'+id}:null;
+  }
+  if(kind==='youtube'){
+    if(host!=='youtube.com')return null;
+    let base=null;
+    if(parts[0]?.startsWith('@'))base='/'+parts[0];
+    else if(['channel','c','user'].includes(parts[0])&&parts[1])base='/'+parts[0]+'/'+parts[1];
+    return base?{key:'youtube:'+decodeURIComponent(base).toLowerCase(),fetchUrl:'https://www.youtube.com'+base+'/videos'}:null;
+  }
+  if(kind==='kakaoChannel'){
+    if(host!=='pf.kakao.com'||!/^_[A-Za-z0-9]+$/.test(parts[0]??''))return null;
+    return {key:'kakaoChannel:'+parts[0],fetchUrl:'https://pf.kakao.com/'+parts[0]};
+  }
+  return null;
+}
+// Only these counts leave the collector's file. Channel names and nicknames are kept there for identity review and
+// are never attached: they often carry a dentist's personal name. Kakao keeps only whether the page still exists.
+export const CHANNEL_PUBLIC_FIELDS=Object.freeze({naverBlog:['postCount','neighborCount','totalVisitorCount'],youtube:['subscriberText','subscriberCount','videoText','videoCount','latestUploadAge'],kakaoChannel:[]});
+// 'empty' (a Kakao page with a blank name) is left out: it does not tell a closed channel from an unnamed one.
+const CHANNEL_SHOWN_STATUS=new Set(['read','not_found','no_posts']);
+const CHANNEL_CONFIRMED=new Set(['official','linked','registered']);
+export function attachChannelObservations(inventory,observations){
+  const byKey=new Map();
+  for(const o of observations?.results??[]){
+    if(!CHANNEL_SHOWN_STATUS.has(o?.status)||!Number.isFinite(Date.parse(o.checkedAt))||!Object.hasOwn(CHANNEL_PUBLIC_FIELDS,o.kind))continue;
+    const previous=byKey.get(o.key);if(previous&&Date.parse(previous.checkedAt)>=Date.parse(o.checkedAt))continue;
+    byKey.set(o.key,o);
+  }
+  let attached=0;
+  for(const record of inventory.records)for(const asset of record.assets){
+    if(!CHANNEL_CONFIRMED.has(asset.ownership))continue;
+    const page=channelPage(asset.kind,asset.url),o=page&&byKey.get(page.key);if(!o)continue;
+    const fields=Object.fromEntries(CHANNEL_PUBLIC_FIELDS[o.kind].filter(k=>o.fields?.[k]!=null).map(k=>[k,o.fields[k]]));
+    asset.channelObservation={status:o.status,checkedAt:o.checkedAt,sourceUrl:o.fetchUrl,...(o.status==='read'?{fields}:{})};
+    attached++;
+  }
+  const seen=[...byKey.values()],count=s=>seen.filter(o=>o.status===s).length;
+  inventory.summary.channelObservations={attached,read:count('read'),notFound:count('not_found'),noPosts:count('no_posts'),checkedAt:seen.map(o=>o.checkedAt).sort().at(-1)??null};
+  return inventory;
+}
 export function loadAssetInventory(root,data){
   const read=p=>JSON.parse(fs.readFileSync(path.join(root,p),'utf8'));
   const dir=path.join(root,'data/assets');const batches=fs.existsSync(dir)?fs.readdirSync(dir).filter(f=>/^yangju-\d+\.json$/.test(f)||/^uijeongbu-web-[a-z]+\d*\.json$/.test(f)||/^national-web-[a-z]+\d*\.json$/.test(f)||/^naver-national-(?:\d+|discovery|owner-\d+)\.json$/.test(f)||/^naver-yangju-(?:owner|booking)-\d+\.json$/.test(f)||f==='naver-browser.json').sort().map(f=>read('data/assets/'+f)):[];
   const researchDir=path.join(root,'data/research');const legacy=fs.existsSync(researchDir)?fs.readdirSync(researchDir).filter(f=>/^yangju-\d+\.json$/.test(f)).sort().map(f=>read('data/research/'+f)):[];
   const defaultSourceType=CRAWL_RESULT_FILES;
   const results=Object.entries(defaultSourceType).flatMap(([file,sourceType])=>fs.existsSync(path.join(dir,file))?(read('data/assets/'+file).results??[]).map(check=>({...check,sourceType:check.sourceType??sourceType})):[]);
-  return buildAssetInventory(data.clinics,{...data,batches,legacy,crawl:{results}});
+  const inventory=buildAssetInventory(data.clinics,{...data,batches,legacy,crawl:{results}});
+  const channelFile=path.join(dir,CHANNEL_OBSERVATION_FILE);
+  return fs.existsSync(channelFile)?attachChannelObservations(inventory,read('data/assets/'+CHANNEL_OBSERVATION_FILE)):inventory;
 }
