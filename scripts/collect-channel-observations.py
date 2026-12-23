@@ -141,7 +141,8 @@ def observe(seed, robots):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument('--delay', type=float, default=3.0, help='seconds between requests to one host')
+    parser.add_argument('--delay', type=float, default=3.0, help='seconds each worker waits between its requests')
+    parser.add_argument('--per-host', type=int, default=1, help='sequential workers per host (each keeps --delay)')
     parser.add_argument('--limit', type=int, default=0, help='stop after this many new channels (0 = all)')
     parser.add_argument('--kinds', default='naverBlog,youtube,kakaoChannel')
     parser.add_argument('--retry-errors', action='store_true', help='retry ' + ', '.join(RETRYABLE) + ' results')
@@ -162,7 +163,7 @@ def main():
 
     state = {'schemaVersion': 1, 'startedAt': previous.get('startedAt') or store.now(),
              'scope': 'Naver blog, YouTube and Kakao channel roots linked from verified clinic homepages or registered in the public record',
-             'requestPolicy': {'userAgent': AGENT, 'delaySecondsPerHost': args.delay, 'robotsTxt': 'obeyed',
+             'requestPolicy': {'userAgent': AGENT, 'delaySecondsPerWorker': args.delay, 'workersPerHost': args.per_host, 'robotsTxt': 'obeyed',
                                'login': False, 'javascript': False, 'instagram': 'not requested (robots.txt disallows all)',
                                'stopOnHostBlock': list(BLOCK_CODES) + ['challenge']},
              'blockedHosts': [] if args.retry_errors else list(previous.get('blockedHosts', []))}
@@ -193,7 +194,9 @@ def main():
 
     signal.signal(signal.SIGTERM, lambda *_: (_ for _ in ()).throw(KeyboardInterrupt()))
     print(f'[{store.now()}] {len(todo)} channels: ' + ', '.join(f'{h} {len(q)}' for h, q in queues.items()), flush=True)
-    threads = [threading.Thread(target=worker, args=(host, items), daemon=True) for host, items in queues.items()]
+    workers = max(1, args.per_host)
+    threads = [threading.Thread(target=worker, args=(host, items[i::workers]), daemon=True)
+               for host, items in queues.items() for i in range(workers)]
     try:
         for thread in threads:
             thread.start()
