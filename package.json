@@ -19,6 +19,8 @@
     "status:collector": "node scripts/collector-status.mjs",
     "collect:linked-homepages": "node scripts/prepare-discovered-homepages.mjs && python3 scripts/crawl-discovered-homepages.py",
     "collect:channels": "node scripts/prepare-channel-seeds.mjs && python3 scripts/collect-channel-observations.py",
+    "collect:nonpay": "node scripts/prepare-nonpay-seeds.mjs && python3 scripts/collect-nonpay-prices.py",
+    "collect:homepage-nonpay": "python3 scripts/collect-homepage-nonpay.py",
     "build:cloudflare": "node scripts/build-cloudflare.mjs"
   },
   "engines": {

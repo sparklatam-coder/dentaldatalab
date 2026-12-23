@@ -6,6 +6,7 @@ import { percentage } from './common.mjs';
 import { buildYangjuAnalysis } from './yangju-analysis.mjs';
 import { registerYangjuAnalysisPage, yangjuAnalysisCard } from './yangju-analysis-pages.mjs';
 import { datasetReuse, reuseFields, withReuseColumns, reuseNotice as reuseBlock, reuseLinks } from './open-data.mjs';
+import {readNonpay} from './nonpay.mjs';
 
 // title/description may be functions of the report data so headline counts come from the snapshot, never a literal.
 export const REPORTS = [
@@ -292,7 +293,7 @@ export function registerReportPages({ page, put, reports, domain, clinics, asset
   page('/reports/', {
     title: '치과 공공데이터 리포트', description: `심평원 ${reports.snapshotDate} 자료로 만든 치과 공공데이터 리포트 ${REPORTS.length}편. 전국·경기북부 수록 현황, 치과병원 분포와 종별 차이를 모집단·기준일·누락 범위와 함께 읽습니다.`, current: 'reports',
     breadcrumb: [{ label: '데이터 리포트' }],
-    body: `<div class="wrap"><div class="page-intro"><p class="eyebrow" lang="en">PUBLIC DATA REPORTS</p><h1>치과를 이해하는 데이터</h1><p>확인된 숫자와 확인되지 않은 범위를 함께 설명합니다.</p></div><h2 style="margin:8px 0 16px">리포트 ${REPORTS.length}편</h2>${reportCards(reports)}${yangju?.scope.total ? `<section class="section"><h2>양주에서 출처별 자료의 차이 읽기</h2><div class="report-grid">${yangjuAnalysisCard(yangju)}</div></section>` : ''}<div class="source-banner">${icon('source')}<div><strong>공공데이터 집계는 ${reports.snapshotDate} 분기 자료를 사용합니다.</strong><p>별도 네이버 관찰 분석은 각 페이지에 확인 기간을 구분합니다. 출처, 집계 기준, 분모를 공개하며 현재 운영이나 진료 성과를 평가하지 않습니다.</p></div></div>${reuseLinks()}<div class="report-reading"><h2>다음 갱신 계획</h2><p>심평원의 다음 분기 자료(${nextQuarterEnd(reports.snapshotDate)} 기준)가 공개되면, 해시를 기록해 보관한 ${reports.snapshotDate} 원본과 비교해 기관 수와 항목 변경을 리포트에 반영합니다. 비급여 가격처럼 필요한 원자료와 검증 절차가 없는 주제는 준비되기 전까지 다루지 않습니다.</p><a class="text-link" href="/data/">지금 확인 가능한 데이터 ${icon('arrow')}</a></div></div>`,
+    body: `<div class="wrap"><div class="page-intro"><p class="eyebrow" lang="en">PUBLIC DATA REPORTS</p><h1>치과를 이해하는 데이터</h1><p>확인된 숫자와 확인되지 않은 범위를 함께 설명합니다.</p></div><h2 style="margin:8px 0 16px">리포트 ${REPORTS.length}편</h2>${reportCards(reports)}${yangju?.scope.total ? `<section class="section"><h2>양주에서 출처별 자료의 차이 읽기</h2><div class="report-grid">${yangjuAnalysisCard(yangju)}</div></section>` : ''}<div class="source-banner">${icon('source')}<div><strong>공공데이터 집계는 ${reports.snapshotDate} 분기 자료를 사용합니다.</strong><p>별도 네이버 관찰 분석은 각 페이지에 확인 기간을 구분합니다. 출처, 집계 기준, 분모를 공개하며 현재 운영이나 진료 성과를 평가하지 않습니다.</p></div></div>${reuseLinks()}<div class="report-reading"><h2>다음 갱신 계획</h2><p>심평원의 다음 분기 자료(${nextQuarterEnd(reports.snapshotDate)} 기준)가 공개되면, 해시를 기록해 보관한 ${reports.snapshotDate} 원본과 비교해 기관 수와 항목 변경을 리포트에 반영합니다. ${readNonpay().exists ? '비급여 가격은 치과병원 기관 페이지에 심평원 공개값을 조회일과 함께 옮겼지만, 기관이나 지역을 금액으로 비교하는 리포트는 만들지 않습니다.' : '비급여 가격처럼 필요한 원자료와 검증 절차가 없는 주제는 준비되기 전까지 다루지 않습니다.'}</p><a class="text-link" href="/data/">지금 확인 가능한 데이터 ${icon('arrow')}</a></div></div>`,
   });
 
   for (const item of REPORTS) {
