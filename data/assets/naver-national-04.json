@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "scope": "서울 서초구 오케이플란트치과의원 전문의 표시 대조",
+  "records": [
+    {
+      "clinicId": "c-c8092b4b5868",
+      "name": "오케이플란트치과의원",
+      "checkedAt": "2026-12-27T13:24:00+09:00",
+      "naverPlaceObservations": [
+        {
+          "sourceUrl": "https://pcmap.place.naver.com/hospital/20150074/home",
+          "checkedAt": "2026-12-27T13:24:00+09:00",
+          "bodyStatus": "read",
+          "fields": {
+            "name": "오케이플란트치과의원",
+            "phone": "02-1644-2835",
+            "address": "서울 서초구 마방로2길 94 O.S.L 빌딩 3F",
+            "specialties": "전문의 통합치의학과 1명"
+          }
+        }
+      ]
+    }
+  ]
+}

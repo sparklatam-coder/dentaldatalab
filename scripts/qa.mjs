@@ -3,6 +3,7 @@ import {robotsMeta,isIndexableRoute,sitemapLocs, REVIEW_SITEMAP_EXCLUDED} from '
 import {pageSeo,pageSeoErrors,duplicateMeta} from './qa-seo.mjs';
 import {OUTBOUND_ROUTE,OUTBOUND_KINDS,OUTBOUND_CLINIC} from './outbound-events.mjs';
 import {primeSeoIndexing,setNoindexRoutes,sitemapRoutes,INDEXABLE_ROBOTS} from './seo.mjs';
+import {verifiedStaffUpdates} from './hira-staff.mjs';
 import {readNonpay,readHomepageNonpay,feeProblems,feesOf} from './nonpay.mjs';
 import fs from 'node:fs';import path from 'node:path';import assert from 'node:assert/strict';import {fileURLToPath} from 'node:url';import {esc,card,ctCount,countText,nightDays,safeWebsite,comparisonTable,singlePhone} from '../src/shared.mjs';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),dist=path.resolve(process.env.DIST_DIR||path.join(root,'dist'));
@@ -18,7 +19,19 @@ check('Zero is not missing, absent equipment is not zero',()=>{assert.equal(coun
 check('Basic output escaping',()=>{assert.equal(esc('<img onerror="x">'),'&lt;img onerror=&quot;x&quot;&gt;');assert.equal(safeWebsite('javascript:alert(1)'),null);assert.equal(safeWebsite('data:text/html,<script>'),null);});
 check('Malformed phone numbers are not dialled',()=>{assert.equal(singlePhone('063-542-4566,7'),null);assert.equal(singlePhone('02-539-1106.7'),null);assert.equal(singlePhone('063-229-2600~1'),null);assert.equal(singlePhone('031-928-5098'),'0319285098');assert.equal(safeWebsite('http://'),null);});
 check('Separate homepage observations match real institutions',()=>{const o=JSON.parse(fs.readFileSync(path.join(root,'data/official-observations.json'),'utf8'));assert.equal(o.observations.length,4);for(const x of o.observations){assert(d.clinics.some(c=>c.id===x.clinicId&&c.name===x.name));assert(safeWebsite(x.url));}});
-check('Search filter baseline',()=>{assert.equal(idx.filter(c=>c.sp>0).length,7436);assert.equal(idx.filter(c=>['양주','옥정'].every(q=>(c.name+' '+c.address+' '+c.sido+' '+c.city).includes(q))).length,21);});
+check('Search filter baseline',()=>{
+  const staff=verifiedStaffUpdates(JSON.parse(fs.readFileSync(path.join(root,'data/content/hira-staff.json'),'utf8')),d.clinics,d.snapshotDate);
+  const rows=new Map(idx.map(c=>[c.id,c]));
+  for(const c of d.clinics){
+    const expected=staff.get(c.id)??c, actual=rows.get(c.id);
+    assert.equal(actual.sp,expected.doctors.specialist,c.id);
+    assert.deepEqual(actual.specCodes,expected.specialties.filter(s=>s.specialists>0).map(s=>s.code),c.id);
+    assert.equal(actual.staffCheckedOn,expected.staffCheckedOn,c.id);
+  }
+  const base=d.clinics.filter(c=>c.doctors.specialist>0).length;
+  if(d.snapshotDate==='2026-09-30')assert.equal(base,7436);
+  assert.equal(idx.filter(c=>c.sp>0).length,base+staff.size);
+  assert.equal(idx.filter(c=>['양주','옥정'].every(q=>(c.name+' '+c.address+' '+c.sido+' '+c.city).includes(q))).length,21);});
 check('District report accounts for every institution once',()=>{const r=JSON.parse(fs.readFileSync(path.join(dist,'data/reports/dental-hospital-districts.json'),'utf8')).scope;assert.equal(r.units.reduce((s,u)=>s+u.hospitals,0),248);assert.equal(r.units.reduce((s,u)=>s+u.clinics,0),19433);assert.equal(r.withHospital+r.withoutHospital,r.total);assert.deepEqual(r.issues,[]);});
 check('Static routes are unique',()=>assert.equal(new Set(m.routes).size,m.routes.length));
 check('Every module import is pinned to the asset version',()=>{const files=fs.readdirSync(path.join(dist,'assets')).filter(f=>f.endsWith('.mjs'));assert(files.length>=2);for(const f of files){const src=fs.readFileSync(path.join(dist,'assets',f),'utf8');assert(!/from '\.\/[\w-]+\.mjs'/.test(src),f+': unversioned import');for(const hit of src.matchAll(/from '\.\/[\w-]+\.mjs\?v=([0-9a-f]+)'/g))assert.equal(hit[1],m.assetVersion,f);}});

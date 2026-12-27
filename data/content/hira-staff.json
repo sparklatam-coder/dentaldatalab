@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "records": [
+    {
+      "clinicId": "c-c8092b4b5868",
+      "name": "오케이플란트치과의원",
+      "address": "서울특별시 서초구 마방로2길 94, 3층 (양재동)",
+      "phone": "02-1644-2835",
+      "requestedOn": "2026-12-23",
+      "checkedOn": "2026-12-27",
+      "sourceUrl": "https://www.hira.or.kr/ra/hosp/hospInfoAjax.do?ykiho=JDQ4MTg4MSM1MSMkMSMkMCMkNzIkNDgxNzAyIzUxIyQxIyQ1IyQxMyQyNjEyMjIjNzEjJDEjJDgjJDgz",
+      "dentists": 1,
+      "specialtyCode": "61",
+      "specialtyName": "통합치의학과",
+      "specialists": 1
+    }
+  ]
+}
