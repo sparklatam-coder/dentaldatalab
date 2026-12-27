@@ -16,3 +16,8 @@ test('home report and condition links have normal-text contrast on light surface
     for (const background of ['#ffffff', '#f5f5f7']) assert.ok(ratio(color, background) >= 4.5, `${color} on ${background}`);
   }
 });
+test('brand subtitle has normal-text contrast on light surfaces', () => {
+    const color = css.match(/\.brand-name small\{[^}]*color:(#[0-9a-f]{6})/i)?.[1];
+    assert.ok(color, 'missing brand subtitle color');
+    for (const background of ['#ffffff', '#f5f5f7']) assert.ok(ratio(color, background) >= 4.5);
+});

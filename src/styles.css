@@ -135,7 +135,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 .site-header{background:rgba(255,255,255,.72);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-bottom:1px solid var(--hairline)}
 .header-inner{min-height:56px;gap:28px}
 .brand-mark{background:#1d1d1f;border-radius:9px;padding:8px;grid-template-columns:repeat(2,7px)}.brand-mark i{width:7px;height:7px;border-radius:1.5px}
-.brand-name{font-size:18px;font-weight:600;letter-spacing:-.02em}.brand-name small{letter-spacing:.12em;font-weight:500;color:#86868b}
+.brand-name{font-size:18px;font-weight:600;letter-spacing:-.02em}.brand-name small{letter-spacing:.12em;font-weight:500;color:#626267}
 .main-nav{font-size:12px;font-weight:400;gap:28px}.main-nav a{color:#1d1d1f;opacity:.8}.main-nav a:hover{opacity:1;color:#1d1d1f}.main-nav a[aria-current=page]{opacity:1;font-weight:600;color:#1d1d1f}
 .compare-nav{border-radius:980px;border-color:#d2d2d7;padding:7px 12px!important;font-weight:500}.count-dot{border-radius:980px;background:#e8e8ed;padding:0 6px}
 .hero{background:var(--surface);border-bottom:0;padding:88px 0 80px}
