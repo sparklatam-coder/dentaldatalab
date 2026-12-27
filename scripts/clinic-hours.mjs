@@ -64,7 +64,7 @@ export function clinicHoursPanel(record,{registeredHtml,snapshot,confirmationHtm
   const hours=latestNaverHours(record);
   const intro='<h2>진료시간</h2>';
   const caution='<p class="subtle-note">확인일에 표시된 안내입니다. 공휴일·임시휴진·접수 마감은 방문 전 원문에서 다시 확인해 주세요.</p>';
-  if(!hours)return `<section class="fact-panel clinic-hours" id="hours">${intro}<div class="pill-row"><span class="pill neutral">심평원 등록 자료</span><span class="mini-label">${esc(snapshot)} 기준</span></div><p class="subtle-note">기관 식별과 본문 확인을 마친 네이버 진료시간 자료가 아직 없습니다. 아래는 심평원 등록값입니다.</p>${hoursStatusNotice(record?.naverHoursStatus)}${registeredHtml}</section>${confirmationHtml}`;
+  if(!hours)return `<section class="fact-panel clinic-hours" id="hours">${intro}<div class="pill-row"><span class="pill neutral">심평원 등록 자료</span><span class="mini-label">${esc(snapshot)} 기준</span></div><p class="subtle-note">기관 식별과 본문 확인을 마친 네이버 진료시간 자료가 아직 없습니다. 아래는 심평원 등록값입니다. 미확인은 휴진을 뜻하지 않으며, 등록 시간도 변경될 수 있으므로 방문 전 기관에 확인해 주세요.</p>${hoursStatusNotice(record?.naverHoursStatus)}${registeredHtml}</section>${confirmationHtml}`;
   const schedule=splitObservedHours(hours.raw);
   const table=schedule.rows.length?`<table class="fact-table observed-hours"><caption class="sr-only">네이버지도에 표시된 진료시간과 휴게·접수 안내</caption><tbody>${schedule.rows.map(r=>`<tr><th scope="row">${esc(r.label)}</th><td>${displayDetail(r.detail)}</td></tr>`).join('')}</tbody></table>`:`<div class="observed-hours-text">${esc(schedule.raw)}</div>`;
   const extra=[...schedule.notes,additionalText(hours.additional)].filter(Boolean);

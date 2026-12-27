@@ -73,7 +73,7 @@ export function registerHospitalPages({page,clinics,domain,snapshotDate,indexing
       current:'hospitals',breadcrumb:crumbs({label:r.name}),
       schema:[itemList(domain,route,`${r.name} 치과병원 ${fmt(r.count)}곳`,r.hospitals)],
       body:`<div class="wrap">${intro(`${esc(r.name)} 치과병원 ${fmt(r.count)}곳`,`${r.cities.length}개 시군구코드 · 가나다순 · ${esc(snapshot)} 원자료 기준. 기관명을 누르면 주소·종별·항목별 근거를 확인할 수 있습니다.`,`<span class="pill">종별코드 41</span>`)}
-      ${r.cities.map(c=>`<section class="section" aria-labelledby="city-${esc(c.code)}"><h2 id="city-${esc(c.code)}">${esc(c.name)} <small>${fmt(c.count)}곳</small></h2>${grid(c.hospitals)}</section>`).join('')}
+      ${r.cities.map(c=>`<section class="section" aria-labelledby="city-${esc(c.code)}"><h2 id="city-${esc(c.code)}">${esc(c.name)} <small>${fmt(c.count)}곳</small></h2>${grid(c.hospitals)}${c.code ? `<p><a class="text-link" href="/regions/${esc(r.sidoCode)}/${esc(c.code)}/">${esc(c.name)} 치과 전체 목록 ${icon("arrow")}</a></p>` : ""}</section>`).join('')}
       ${note(snapshot)}<p><a class="text-link" href="${hub}">다른 시도의 치과병원 ${icon('arrow')}</a> · <a class="text-link" href="/regions/${esc(r.sidoCode)}/">${esc(r.name)} 치과의원 포함 전체 목록 ${icon('arrow')}</a></p></div>`,
     });
   }

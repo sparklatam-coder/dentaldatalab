@@ -227,3 +227,9 @@ test('a full clinic week leads when registered hours are absent and the map show
     assert(fallback.includes(options.registeredHtml));
   }
 });
+test('unverified hours are not presented as closure and prompt a pre-visit check', () => {
+  const html = clinicHoursPanel(undefined, options);
+  assert.match(html, /미확인은 휴진을 뜻하지 않으며/);
+  assert.match(html, /방문 전 기관에 확인해 주세요/);
+  assert.ok(html.includes(options.registeredHtml));
+});

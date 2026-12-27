@@ -143,3 +143,11 @@ test('ItemList schema comes from the shared clinicItemList helper, in one shape 
     assert.doesNotMatch(src, /'@type': ?'ItemList'/, file);
   }
 });
+test('hospital districts link to the corresponding all-dentist list, not a missing code', () => {
+  const { pages } = render([...fixture(), clinic('c-000000000009', '빈코드치과병원', '41', '110000', '서울', '', '')]);
+  const body = pages.get('/hospitals/110000/').body;
+  assert.match(body, /href="\/regions\/110000\/110023\/">강남구 치과 전체 목록/);
+  assert.match(body, /href="\/regions\/110000\/110024\/">서초구 치과 전체 목록/);
+  assert.doesNotMatch(body, /href="\/regions\/110000\/\/"/);
+  assert.match(body, /빈코드치과병원/);
+});
