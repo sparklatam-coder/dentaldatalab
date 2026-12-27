@@ -62,6 +62,8 @@ test('routes: index, one hub per condition and only the qualifying district page
   ]);
   assert.equal(result.districtPages, 3);
   assert.deepEqual(result.totals, {night: 5, saturday: 7, sunday: 1, specialist: 6});
+  assert.match(pages.get("/conditions/specialist/").title, /^치과 전문의가 등록된 치과 전국/);
+  assert.match(pages.get("/regions/110000/110001/specialist/").title, /^서울 강남구 치과 전문의 등록 치과/);
 });
 
 test('district page answers first, lists 가나다순 with the evidence and never ranks', () => {

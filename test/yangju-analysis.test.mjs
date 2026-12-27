@@ -103,6 +103,7 @@ test('analysis page exports actual aggregates and references while preserving es
   assert.equal(coverageRows.reduce((sum, row) => sum + Number(row[2]), 0), a.scope.total);
   assert.ok(coverageRows.every(row => Number(row[3]) === a.scope.total));
   assert.equal(page.schema[0].temporalCoverage, undefined, 'Composite sources are not falsely assigned one shared observation date');
+  assert.ok(page.schema[0].isBasedOn.description.length >= 50 && page.schema[0].isBasedOn.description.length <= 5000);
   for (const distribution of page.schema[0].distribution) assert.ok(files.has(new URL(distribution.contentUrl).pathname.slice(1)));
 });
 

@@ -44,7 +44,7 @@ export const CONDITIONS = Object.freeze([
     detail: c => span(c.hours.sun),
   },
   {
-    slug: 'specialist', name: '치과전문의 등록', keyword: '치과전문의 치과', definition: REPORT_DEFINITIONS.specialist, findParam: 'specialist',
+    slug: 'specialist', name: '치과 전문의 등록', keyword: '치과 전문의가 등록된 치과', definition: REPORT_DEFINITIONS.specialist, findParam: 'specialist',
     phrase: '치과전문의가 1명 이상 등록되어 있습니다',
     titleSuffix: '과목별 전문의 등록 인원', column: '전문의 등록',
     test: c => knownCount(c.doctors?.specialist) && c.doctors.specialist > 0,

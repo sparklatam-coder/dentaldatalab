@@ -102,6 +102,7 @@ test('Dataset metadata links the actual aggregate downloads and states date, geo
     assert.equal(dataset['@id'], domain + route + '#dataset');
     assert.equal(dataset.temporalCoverage, metadata.snapshotDate);
     assert.equal(dataset.isBasedOn.url, SOURCE_URL);
+    assert.ok(dataset.isBasedOn.description.length >= 50 && dataset.isBasedOn.description.length <= 5000);
     assert.equal(dataset.creator.name, '치과데이터랩');
     assert(dataset.spatialCoverage.name);
     assert.equal(dataset.distribution.length, 2);
