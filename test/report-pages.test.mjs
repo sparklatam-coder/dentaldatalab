@@ -315,3 +315,19 @@ test('the vs-clinic CSV carries every per-type comparison row of the 전수 CSV,
     assert.ok(csv.split("\n").some(row => core(row) === core(line)), `${scope} ${label} row copied verbatim into vs-clinic CSV`);
   }
 });
+
+test('national report states snapshot-bound coverage in readable text', () => {
+  const reports = fixture();
+  reports.snapshotDate = '2027-01-07';
+  reports.national.total = 1234;
+  reports.national.metrics.specialist.count = 111;
+  reports.national.metrics.saturday.count = 222;
+  const page = render(reports).pages.get('/reports/national-data-coverage/');
+  const title = '전국 치과 수와 진료시간·전문의 등록 현황';
+  assert.equal(page.title, title);
+  assert.ok(page.body.includes(`<h1>${title}</h1>`));
+  assert.match(page.description, /진료시간·전문의/);
+  assert.equal(page.schema.find(item => item['@type'] === 'Dataset').name, title);
+  assert.ok(page.body.includes('건강보험심사평가원 등록자료의 2027-01-07 기준 전국 치과병원·치과의원 1,234곳 중 전문의 1명 이상이 등록된 곳은 111곳, 토요일 진료시간이 확인된 곳은 222곳입니다.'));
+  assert.match(page.body, /시간 미확인은 휴진을 뜻하지 않으며 방문 전 기관에 확인해야 합니다/);
+});
