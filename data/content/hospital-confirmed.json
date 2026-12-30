@@ -114,6 +114,46 @@
         "hoursNote": "공휴일 진료는 10:00~18:00입니다. 점심시간은 평일 12:30~13:30, 토·일·공휴일 13:00~13:30입니다. 토·일·공휴일 전화 상담과 접수는 09:30부터입니다.",
         "closedNote": "매주 수요일은 공휴일과 겹쳐도 휴진합니다. 설날·추석 당일도 휴진합니다."
       }
+    },
+    {
+      "clinicId": "c-b2001baf6379",
+      "confirmedOn": "2026-12-31",
+      "channel": "email",
+      "confirmedByRole": "담당자",
+      "evidence": "치과가 보낸 정보 반영 요청 이메일. 치과 홈페이지의 진료시간 안내와 같은 내용",
+      "fields": {
+        "website": "https://yssavedental.com/",
+        "bookingUrl": "https://m.booking.naver.com/booking/13/bizes/1475216",
+        "hours": {
+          "mon": {
+            "open": "09:00",
+            "close": "18:00"
+          },
+          "tue": {
+            "open": "09:00",
+            "close": "20:00"
+          },
+          "wed": {
+            "open": "09:00",
+            "close": "18:00"
+          },
+          "thu": {
+            "open": "09:00",
+            "close": "20:00"
+          },
+          "fri": {
+            "open": "09:00",
+            "close": "18:00"
+          },
+          "sat": {
+            "open": "09:00",
+            "close": "13:00"
+          },
+          "sun": null
+        },
+        "hoursNote": "점심시간 평일 13:00~14:00. 토요일은 점심시간 없이 진료",
+        "closedNote": "일요일·공휴일 휴진"
+      }
     }
   ]
 }

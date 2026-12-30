@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "startedAt": "2026-11-25T15:15:44.433+00:00",
-  "checkedAt": "2026-11-25T16:37:06.214+00:00",
+  "checkedAt": "2026-12-30T23:37:42.040+00:00",
   "scope": "자동 웹 조사가 찾은 홈페이지 후보를 이 수집기가 직접 1회 읽고 기관명·전화·주소를 공공 원자료와 대조. 네이버 등 플랫폼은 접근하지 않음. 공공자료 전화번호가 여러 개 보이는 페이지는 목록 페이지로 간주.",
   "requestPolicy": "공개 IP/표준 포트 검증, robots.txt 준수, 직렬 처리, 요청당 체크포인트. 401/403/429 또는 challenge는 해당 호스트만 차단 기록(재시도 없음)하고 계속 진행, 연속 5회 차단 시 전체 중단. 자동 재시도 없음.",
   "state": "idle",
@@ -110060,70 +110060,6 @@
       "observedLinkCount": 2
     },
     {
-      "url": "https://yssavedental.com/",
-      "checkedAt": "2026-11-25T16:12:34.322+00:00",
-      "clinicIds": [
-        "c-b2001baf6379"
-      ],
-      "status": "read",
-      "links": [
-        {
-          "kind": "other",
-          "url": "https://naver.me/GiaHacSc"
-        },
-        {
-          "kind": "kakaoChannel",
-          "url": "http://pf.kakao.com/_EkpNn"
-        },
-        {
-          "kind": "other",
-          "url": "https://talk.naver.com/ct/wf5qoi8?frm=mnmb&frm=nmb_detail"
-        },
-        {
-          "kind": "naverMap",
-          "url": "https://map.naver.com/p/search/%EA%B3%BC%EC%B2%9C%EC%B9%98%EA%B3%BC/place/2077478147?placePath=/home?entry=pll&from=map&fromNxList=true&fromPanelNum=2×tamp=202508191934&locale=ko&svcName=map_pcv5&searchText=%EA%B3%BC%EC%B2%9C%EC%B9%98%EA%B3%BC&searchType=place&c=15.00,0,0,0,dh"
-        },
-        {
-          "kind": "kakaoMap",
-          "url": "https://map.kakao.com/?urlX=495725.0000000012&urlY=1087022.9999999993&itemId=1950718421&q=%EC%97%B0%EC%84%B8%EC%84%B8%EC%9D%B4%EB%B8%8C%EC%B9%98%EA%B3%BC&srcid=1950718421&map_type=TYPE_MAP&from=roughmap"
-        },
-        {
-          "kind": "kakaoMap",
-          "url": "https://map.kakao.com"
-        },
-        {
-          "kind": "kakaoMap",
-          "url": "https://map.kakao.com/?from=roughmap&srcid=1950718421&confirmid=1950718421&q=%EC%97%B0%EC%84%B8%EC%84%B8%EC%9D%B4%EB%B8%8C%EC%B9%98%EA%B3%BC&rv=on"
-        },
-        {
-          "kind": "kakaoMap",
-          "url": "https://map.kakao.com/?from=roughmap&eName=%EC%97%B0%EC%84%B8%EC%84%B8%EC%9D%B4%EB%B8%8C%EC%B9%98%EA%B3%BC&eX=495725.0000000012&eY=1087022.9999999993"
-        },
-        {
-          "kind": "kakaoMap",
-          "url": "https://map.kakao.com?map_type=TYPE_MAP&from=roughmap&srcid=1950718421&itemId=1950718421&q=%EC%97%B0%EC%84%B8%EC%84%B8%EC%9D%B4%EB%B8%8C%EC%B9%98%EA%B3%BC&urlX=495725.0000000012&urlY=1087022.9999999993"
-        }
-      ],
-      "matches": {
-        "c-b2001baf6379": {
-          "name": true,
-          "phone": true,
-          "address": true
-        }
-      },
-      "sourceType": "candidate_homepage",
-      "discoveryEvidenceUrls": [
-        "https://yssavedental.com/"
-      ],
-      "hostClinicCount": 1,
-      "httpStatus": 200,
-      "finalUrl": "https://yssavedental.com/",
-      "truncated": false,
-      "bodySha256": "749a56880329ac94a16e7ac2718224a26f2b0aa84b28726eca35254ad3392775",
-      "datasetPhoneCount": 1,
-      "observedLinkCount": 9
-    },
-    {
       "url": "http://seoulora.com/main.html",
       "checkedAt": "2026-11-25T16:12:37.668+00:00",
       "clinicIds": [
@@ -154494,6 +154430,74 @@
       "bodySha256": "2bc842a3ed71cced9c3cc03d8af7a1cc0d72a1ec77fde66755e409916d01eb39",
       "datasetPhoneCount": 1,
       "observedLinkCount": 0
+    },
+    {
+      "url": "https://yssavedental.com/",
+      "checkedAt": "2026-12-30T23:37:39.704+00:00",
+      "clinicIds": [
+        "c-b2001baf6379"
+      ],
+      "status": "read",
+      "links": [
+        {
+          "kind": "kakaoChannel",
+          "url": "https://pf.kakao.com/_EkpNn"
+        },
+        {
+          "kind": "other",
+          "url": "https://talk.naver.com/ct/wf5qoi8?frm=mnmb&frm=nmb_detail"
+        },
+        {
+          "kind": "booking",
+          "url": "https://m.booking.naver.com/booking/13/bizes/1475216"
+        },
+        {
+          "kind": "naverBlog",
+          "url": "https://blog.naver.com/yssavedental"
+        },
+        {
+          "kind": "other",
+          "url": "https://naver.me/GiaHacSc"
+        },
+        {
+          "kind": "kakaoMap",
+          "url": "https://map.kakao.com/?urlX=495725.0000000012&urlY=1087022.9999999993&itemId=1950718421&q=%EC%97%B0%EC%84%B8%EC%84%B8%EC%9D%B4%EB%B8%8C%EC%B9%98%EA%B3%BC&srcid=1950718421&map_type=TYPE_MAP&from=roughmap"
+        },
+        {
+          "kind": "kakaoMap",
+          "url": "https://map.kakao.com"
+        },
+        {
+          "kind": "kakaoMap",
+          "url": "https://map.kakao.com/?from=roughmap&srcid=1950718421&confirmid=1950718421&q=%EC%97%B0%EC%84%B8%EC%84%B8%EC%9D%B4%EB%B8%8C%EC%B9%98%EA%B3%BC&rv=on"
+        },
+        {
+          "kind": "kakaoMap",
+          "url": "https://map.kakao.com/?from=roughmap&eName=%EC%97%B0%EC%84%B8%EC%84%B8%EC%9D%B4%EB%B8%8C%EC%B9%98%EA%B3%BC&eX=495725.0000000012&eY=1087022.9999999993"
+        },
+        {
+          "kind": "kakaoMap",
+          "url": "https://map.kakao.com?map_type=TYPE_MAP&from=roughmap&srcid=1950718421&itemId=1950718421&q=%EC%97%B0%EC%84%B8%EC%84%B8%EC%9D%B4%EB%B8%8C%EC%B9%98%EA%B3%BC&urlX=495725.0000000012&urlY=1087022.9999999993"
+        }
+      ],
+      "matches": {
+        "c-b2001baf6379": {
+          "name": true,
+          "phone": true,
+          "address": true
+        }
+      },
+      "sourceType": "candidate_homepage",
+      "discoveryEvidenceUrls": [
+        "https://yssavedental.com/"
+      ],
+      "hostClinicCount": 1,
+      "httpStatus": 200,
+      "finalUrl": "https://yssavedental.com/",
+      "truncated": false,
+      "bodySha256": "1a1eb9db31c290ef67c9e465c65ef8133b2a675fa258ec072c7a73ab737d7b72",
+      "datasetPhoneCount": 1,
+      "observedLinkCount": 10
     }
   ],
   "operatorRequeues": [
@@ -154505,6 +154509,14 @@
         "http://www.seoulrongdental.kr/"
       ],
       "note": "Python 3.9 urllib이 308을 따라가지 못해 http_error로 기록된 행을 운영자가 제거해 재요청 대상으로 되돌림 (scripts/ddl/web.py 수정 후)."
+    },
+    {
+      "checkedAt": "2026-12-30T23:37:39.067+00:00",
+      "reason": "clinic_reported_new_channel_links",
+      "urls": [
+        "https://yssavedental.com/"
+      ],
+      "note": "기관이 정정 요청 이메일로 홈페이지에 새 채널 링크(네이버 블로그·예약)가 있다고 알려 와, 2026-11-25 행을 운영자가 제거하고 1회 다시 읽음."
     }
   ],
   "blockedHosts": [
